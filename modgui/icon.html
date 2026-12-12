@@ -1,0 +1,30 @@
+<div class="mod-pedal overglint">
+<canvas width="1280" height="972"></canvas>
+<button type="button" class="overglint-control" aria-label="All Bands" title="All Bands" data-key="All Bands" style="left:405px;top:28px;width:101px;height:39px"></button>
+<button type="button" class="overglint-control" aria-label="Upper Bands" title="Upper Bands" data-key="Upper Bands" style="left:507px;top:28px;width:101px;height:39px"></button>
+<button type="button" class="overglint-control" aria-label="Threshold" title="Threshold" data-key="Threshold" style="left:28px;top:99px;width:269px;height:181px"></button>
+<button type="button" class="overglint-control" aria-label="Mix" title="Mix" data-key="Mix" style="left:320px;top:100px;width:292px;height:82px"></button>
+<button type="button" class="overglint-control" aria-label="Exciter" title="Exciter" data-key="Exciter" style="left:320px;top:194px;width:292px;height:84px"></button>
+<button type="button" class="overglint-control" data-key="threshold_low" aria-label="Low threshold" title="Low threshold" style="left:28px;top:404px;width:144px;height:44px"></button>
+<button type="button" class="overglint-control" data-key="threshold_mid" aria-label="Mid threshold" title="Mid threshold" style="left:176px;top:404px;width:144px;height:44px"></button>
+<button type="button" class="overglint-control" data-key="threshold_presence" aria-label="Presence threshold" title="Presence threshold" style="left:324px;top:404px;width:144px;height:44px"></button>
+<button type="button" class="overglint-control" data-key="threshold_air" aria-label="Air threshold" title="Air threshold" style="left:472px;top:404px;width:144px;height:44px"></button>
+<button type="button" class="overglint-control" data-key="enable_low" aria-label="Low band" title="Low on/off" style="left:28px;top:324px;width:144px;height:31px"></button>
+<button type="button" class="overglint-control" data-key="enable_mid" aria-label="Mid band" title="Mid on/off" style="left:176px;top:324px;width:144px;height:31px"></button>
+<button type="button" class="overglint-control" data-key="enable_presence" aria-label="Presence band" title="Presence on/off" style="left:324px;top:324px;width:144px;height:31px"></button>
+<button type="button" class="overglint-control" data-key="enable_air" aria-label="Air band" title="Air on/off" style="left:472px;top:324px;width:144px;height:31px"></button>
+    <div class="mod-pedal-input">
+        {{#effect.ports.audio.input}}
+        <div class="mod-input mod-input-disconnected" title="{{name}}" mod-role="input-audio-port" mod-port-symbol="{{symbol}}">
+            <div class="mod-pedal-input-image"></div>
+        </div>
+        {{/effect.ports.audio.input}}
+    </div>
+    <div class="mod-pedal-output">
+        {{#effect.ports.audio.output}}
+        <div class="mod-output mod-output-disconnected" title="{{name}}" mod-role="output-audio-port" mod-port-symbol="{{symbol}}">
+            <div class="mod-pedal-output-image"></div>
+        </div>
+        {{/effect.ports.audio.output}}
+    </div>
+</div>

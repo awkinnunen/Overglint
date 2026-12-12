@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+@prefix ui: <http://lv2plug.in/ns/extensions/ui#> .
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+<urn:plugarikehitys:a-stretch> ui:ui <urn:plugarikehitys:a-stretch#editor> .
+<urn:plugarikehitys:a-stretch#editor> a ui:X11UI ;
+    ui:binary <editor.so> ; lv2:requiredFeature ui:parent ;
+    lv2:optionalFeature ui:touch, ui:resize ;
+    lv2:extensionData ui:idleInterface, ui:resize .
+<urn:plugarikehitys:a-stretch#editor> ui:portNotification [ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_low" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_mid" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_presence" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_air" ; ui:protocol ui:floatProtocol ] .

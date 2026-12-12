@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+.overglint{{{cns}}} {position:relative;width:640px;height:486px;background: url(/resources/panel.png{{{ns}}}) 0 0/640px 486px no-repeat;}
+.overglint canvas {position:absolute;inset:0;width:640px;height:486px;pointer-events:none;}
+.overglint .overglint-control {position:absolute;margin:0;padding:0;border:0;background:transparent;touch-action:none;cursor:pointer;}
+.overglint .overglint-control[data-key="Threshold"] {cursor:ns-resize;}
+.overglint .overglint-control[data-key="Mix"], .overglint .overglint-control[data-key="Exciter"] {cursor:ew-resize;}
