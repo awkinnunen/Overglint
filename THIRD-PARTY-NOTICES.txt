@@ -123,7 +123,8 @@ VST3 interface: Travesty
  * CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
  
 
-MOD port template: Punk Xros
+MOD audio port template from Punk Xros-ST, awkinnunen stereo adaptation
+Source: https://github.com/awkinnunen/PunkXros_LSTM/blob/094a6ff732d7e545187d89bc5b5c839d64e29265/dwarf/modgui/icon.html#L11-L24
 
 MIT License
 

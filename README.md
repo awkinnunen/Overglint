@@ -35,10 +35,6 @@ The four meters show the level added by each dynamics band after its enable, Mix
 
 The four-band parallel architecture is informed by Ray Dolby's 1967 paper [An Audio Noise Reduction System](https://aes.org/publications/elibrary/elibrary-page/?id=1083). Overglint is an independent effect with its own detectors, gain law and harmonic stages.
 
-## Existing sessions
-
-Overglint preserves the LV2 URI, VST3 class IDs, parameter order and JSFX slider numbers of A-Stretch. Remove the older native bundle from the host's scan directories when replacing it. The original native output trim and Legacy H2 parameters remain available for saved automation. Exciter is a new native parameter with a default of zero. For existing JSFX sessions, back up the old files, then replace the old script and panel in place, keeping the previous script filename and folder. New installations can use the Overglint folder directly.
-
 ## Build and test
 
 A C99 compiler, make, X11 development headers, Cairo and libX11 build the Linux LV2 editor. The Dwarf target needs an AArch64 Linux cross-compiler. A C++14 compiler, GNU make and pkg-config build the Linux VST3. The required DPF sources are vendored under dpf at upstream revision 95ca137d46fae634b70e5d6f2c62ace6de6e9323.
