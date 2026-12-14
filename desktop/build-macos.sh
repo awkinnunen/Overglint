@@ -24,7 +24,7 @@ build_bundle() {
     plutil -lint "$bundle/Contents/Info.plist"
     codesign --force --sign - --timestamp=none "$bundle"
     codesign --verify --strict --all-architectures "$bundle"
-    lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/Overglint"
+    lipo "$bundle/Contents/MacOS/Overglint" -verify_arch arm64 x86_64
 }
 
 build_bundle VST3 vst3 vst3

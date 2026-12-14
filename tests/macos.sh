@@ -24,7 +24,7 @@ for bundle in "$au" "$vst"; do
     codesign --verify --strict --all-architectures --verbose "$bundle"
     binary="$bundle/Contents/MacOS/Overglint"
     test -x "$binary"
-    lipo -verify_arch x86_64 arm64 "$binary"
+    lipo "$binary" -verify_arch arm64 x86_64
     otool -L "$binary"
 done
 for attempt in {1..10}; do
