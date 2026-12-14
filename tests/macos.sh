@@ -3,7 +3,7 @@
 # Exercise the packaged files in a clean GitHub-hosted Mac user account.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ $(uname -s) == Darwin && ${GITHUB_ACTIONS:-} == true ]] || exit 1
+[[ $(uname -s) == Darwin && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
 prefix=Overglint-1.0.0
 (cd downloads && shasum -a 256 -c SHA256SUMS)
 work=$(mktemp -d)
@@ -27,12 +27,18 @@ for bundle in "$au" "$vst"; do
     lipo "$binary" -verify_arch arm64 x86_64
     otool -L "$binary"
 done
-for attempt in {1..10}; do
+xcrun clang -O2 -std=c99 -Iinclude -dynamiclib overglint.c -o "$work/dsp.dylib"
+python3 tests/dsp.py "$work/dsp.dylib"
+python3 tests/host.py "$vst"
+
+# The runner can start the registrar before its user Components directory exists.
+# Restart only this ephemeral account's registrar and wait for actual discovery.
+touch "$components"
+/usr/bin/killall -u "$(id -un)" AudioComponentRegistrar || true
+for attempt in {1..20}; do
     auval -a > "$work/units.txt"
     if grep -E 'aufx[[:space:]]+Astr[[:space:]]+Plgr' "$work/units.txt"; then break; fi
     sleep 2
 done
 auval -v aufx Astr Plgr
-xcrun clang -O2 -std=c99 -Iinclude -dynamiclib overglint.c -o "$work/dsp.dylib"
-python3 tests/dsp.py "$work/dsp.dylib"
-python3 tests/host.py "$vst" "$au"
+python3 tests/host.py "$au"
