@@ -21,7 +21,7 @@ Overglint is a stereo audio enhancer for bringing out breath, consonants and upp
 | Format | Bundle | Installation folder |
 | --- | --- | --- |
 | VST3 | `Overglint.vst3` | `~/Library/Audio/Plug-Ins/VST3/` |
-| Audio Unit (AUv2) | `Overglint.component` | `~/Library/Audio/Plug-Ins/Components/` |
+| Audio Unit (AUv2) | `Overglint.component` | `/Library/Audio/Plug-Ins/Components/` (all users, requires administrator access) |
 
 The bundles are ad hoc signed and have no Apple notarization. If macOS blocks a plug-in, verify the download and follow [Apple’s guidance for opening downloaded software](https://support.apple.com/en-us/102445) before rescanning.
 

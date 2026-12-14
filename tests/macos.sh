@@ -9,10 +9,10 @@ test "$(python3 -c 'import platform; print(platform.machine())')" = "$1"
 prefix=Overglint-1.0.0
 (cd downloads && shasum -a 256 -c SHA256SUMS)
 work=$(mktemp -d)
-components="$HOME/Library/Audio/Plug-Ins/Components"
-mkdir -p "$components"
-au="$components/Overglint.component"
-[[ ! -e "$au" ]] || { echo "Refusing to overwrite an installed Audio Unit" >&2; exit 1; }
+components="/Library/Audio/Plug-Ins/Components"
+installed="$components/Overglint.component"
+au="$work/AU/Overglint.component"
+[[ ! -e "$installed" ]] || { echo "Refusing to overwrite an installed Audio Unit" >&2; exit 1; }
 
 for format in VST3 AU; do
     ditto -x -k "downloads/$prefix-macOS-$format.zip" "$work/$format"
@@ -20,7 +20,6 @@ for format in VST3 AU; do
     cmp "$work/$format/COPYING" COPYING
     cmp "$work/$format/THIRD-PARTY-NOTICES.txt" THIRD-PARTY-NOTICES.txt
 done
-mv "$work/AU/Overglint.component" "$au"
 vst="$work/VST3/Overglint.vst3"
 for bundle in "$au" "$vst"; do
     codesign --verify --strict --all-architectures --verbose "$bundle"
@@ -33,14 +32,21 @@ xcrun clang -O2 -std=c99 -Iinclude -dynamiclib overglint.c -o "$work/dsp.dylib"
 python3 tests/dsp.py "$work/dsp.dylib"
 python3 tests/host.py "$vst"
 
-# The runner can start the registrar before its user Components directory exists.
-# Restart only this ephemeral account's registrar and wait for actual discovery.
-touch "$components"
-/usr/bin/killall -u "$(id -un)" AudioComponentRegistrar || true
-for attempt in {1..20}; do
+# Install only in this clean hosted VM, after checking the extracted bundle.
+sudo -n /usr/bin/ditto "$au" "$installed"
+codesign --verify --strict --all-architectures "$installed"
+plutil -p "$installed/Contents/Info.plist"
+sudo -n /usr/bin/touch "$components"
+/usr/bin/killall -9 -u "$(id -un)" AudioComponentRegistrar || true
+sleep 3
+for attempt in {1..10}; do
     auval -a > "$work/units.txt"
     if grep -E 'aufx[[:space:]]+Astr[[:space:]]+Plgr' "$work/units.txt"; then break; fi
     sleep 2
 done
-auval -v aufx Astr Plgr
-python3 tests/host.py "$au"
+if ! auval -v aufx Astr Plgr; then
+    cat "$work/units.txt"
+    /usr/bin/log show --last 1m --style compact --predicate 'process == "AudioComponentRegistrar" AND eventMessage CONTAINS[c] "Overglint"' || true
+    exit 1
+fi
+python3 tests/host.py "$installed"

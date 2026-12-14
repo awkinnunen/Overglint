@@ -27,6 +27,16 @@
 	<string>Overglint</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.awkinnunen.overglint.au</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleDisplayName</key>
+	<string>Overglint</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>MacOSX</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>Overglint</string>
 	<key>CFBundlePackageType</key>

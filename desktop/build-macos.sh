@@ -21,6 +21,7 @@ build_bundle() {
         "-Wl,-exported_symbols_list,dpf/utils/symbols/$symbols.exp" \
         -Wl,-dead_strip -framework CoreFoundation "$@" -o "$bundle/Contents/MacOS/Overglint"
     cp "desktop/$format.plist" "$bundle/Contents/Info.plist"
+    printf 'BNDL????' > "$bundle/Contents/PkgInfo"
     plutil -lint "$bundle/Contents/Info.plist"
     codesign --force --sign - --timestamp=none "$bundle"
     codesign --verify --strict --all-architectures "$bundle"
