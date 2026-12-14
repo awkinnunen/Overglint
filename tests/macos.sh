@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ $(uname -s) == Darwin && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
+test "$(uname -m)" = "$1"
+test "$(python3 -c 'import platform; print(platform.machine())')" = "$1"
 prefix=Overglint-1.0.0
 (cd downloads && shasum -a 256 -c SHA256SUMS)
 work=$(mktemp -d)

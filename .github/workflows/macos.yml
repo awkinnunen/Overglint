@@ -21,8 +21,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: macos-15
+  build-and-test-arm64:
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -30,6 +30,12 @@ jobs:
           persist-credentials: false
       - run: desktop/build-macos.sh
       - run: python3 tools/package.py --macos
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: >-
+          python3 -m pip install --only-binary=:all: numpy==1.26.4 pedalboard==0.9.17
+      - run: tests/macos.sh arm64
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: macos-zips
@@ -39,13 +45,9 @@ jobs:
             downloads/Overglint-1.0.0-source.zip
             downloads/SHA256SUMS
 
-  test:
-    needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+  test-intel:
+    needs: build-and-test-arm64
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -60,10 +62,10 @@ jobs:
           python-version: '3.12'
       - run: >-
           python3 -m pip install --only-binary=:all: numpy==1.26.4 pedalboard==0.9.17
-      - run: tests/macos.sh
+      - run: tests/macos.sh x86_64
 
   publish:
-    needs: test
+    needs: test-intel
     if: github.ref == 'refs/heads/main' && (inputs.publish || contains(github.event.head_commit.message, '[publish macOS]'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
