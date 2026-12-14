@@ -12,16 +12,13 @@ Overglint is a stereo audio enhancer for bringing out breath, consonants and upp
 | Linux x86-64 · LV2 | [Overglint 1.0.0 LV2](downloads/Overglint-1.0.0-Linux-x86_64-LV2.tar.gz) | Copy Overglint.lv2 into ~/.lv2 and rescan plugins. Includes a scalable X11 editor. |
 | Linux x86-64 · VST3 | [Overglint 1.0.0 Linux VST3](downloads/Overglint-1.0.0-Linux-x86_64-VST3.tar.gz) | Copy Overglint.vst3 into ~/.vst3 and rescan plugins. Uses the host's parameter editor. |
 | Windows x64 · VST3 | [Overglint 1.0.0 Windows VST3](downloads/Overglint-1.0.0-Windows-x64-VST3.zip) | Copy the entire Overglint.vst3 folder into C:\Program Files\Common Files\VST3 and rescan plugins. Uses the host's parameter editor. |
+| macOS · VST3 | [Overglint 1.0.0 Mac VST3](downloads/Overglint-1.0.0-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
+| macOS · Audio Unit (AUv2) | [Overglint 1.0.0 Mac AU](downloads/Overglint-1.0.0-macOS-AU.zip) | Copy `Overglint.component` into `/Library/Audio/Plug-Ins/Components/` for all users. Requires administrator access. |
 | MOD Dwarf · LV2 AArch64 | [Overglint 1.0.0 Dwarf LV2](downloads/Overglint-1.0.0-Dwarf-LV2.tar.gz) | Install the extracted Overglint.lv2 bundle using your MOD installation workflow and reload the pedalboard. Includes a MOD editor. |
 
 [Source archive](downloads/Overglint-1.0.0-source.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
-**macOS** · Both plug-ins are universal binaries targeting macOS 11 or later on Apple silicon and Intel. They use the host's parameter editor. Quit your audio host, unzip the package and copy the complete bundle to the folder below. In Finder, press Shift-Command-G to open the folder. Reopen your host and rescan plug-ins.
-
-| Format | Bundle | Installation folder |
-| --- | --- | --- |
-| VST3 | `Overglint.vst3` | `~/Library/Audio/Plug-Ins/VST3/` |
-| Audio Unit (AUv2) | `Overglint.component` | `/Library/Audio/Plug-Ins/Components/` (all users, requires administrator access) |
+**macOS** · Both plug-ins are universal binaries targeting macOS 11 or later on Apple silicon and Intel. They use the host's parameter editor. Quit your audio host, unzip the package and copy the complete bundle to the folder listed above. In Finder, press Shift-Command-G to open the folder. Reopen your host and rescan plug-ins.
 
 The bundles are ad hoc signed and have no Apple notarization. If macOS blocks a plug-in, verify the download and follow [Apple’s guidance for opening downloaded software](https://support.apple.com/en-us/102445) before rescanning.
 
