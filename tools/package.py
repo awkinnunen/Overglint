@@ -33,8 +33,8 @@ def bundle(folder):
     return {f.relative_to(folder.parent).as_posix(): f for f in folder.rglob("*") if f.is_file()}
 
 
-def package(zig):
-    inventory = ("COPYING", "THIRD-PARTY-NOTICES.txt", ".gitignore", "README.md", "Makefile",
+def source_package():
+    inventory = ("COPYING", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".github/workflows", "README.md", "Makefile",
                  "overglint.c", "desktop", "dpf", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
     files = {}
     for entry in inventory:
@@ -43,30 +43,47 @@ def package(zig):
             if f.is_file() and "__pycache__" not in f.parts:
                 files["Overglint/" + f.relative_to(ROOT).as_posix()] = f
     OUT.mkdir(exist_ok=True)
-    source = archive("source.zip", files)
-    metadata = {**COMMON, "README.md": ROOT / "README.md", "corresponding-source.zip": source}
-    packages = [source]
+    return archive("source.zip", files)
+
+
+def package(zig):
+    metadata = {**COMMON, "README.md": ROOT / "README.md", "corresponding-source.zip": source_package()}
+    if zig is None:
+        for fmt, suffix in (("AU", "component"), ("VST3", "vst3")):
+            folder = ROOT / "build/macos" / f"Overglint.{suffix}"
+            if not (folder / "Contents/MacOS/Overglint").is_file():
+                raise FileNotFoundError(folder)
+            archive(f"macOS-{fmt}.zip", {**bundle(folder), **metadata})
+        return
+
     native = {"Linux-x86_64-LV2.tar.gz": "build/linux/Overglint.lv2",
               "Linux-x86_64-VST3.tar.gz": "build/desktop/bin/Overglint.vst3",
               "Dwarf-LV2.tar.gz": "build/dwarf/Overglint.lv2"}
     for name, folder in native.items():
-        packages.append(archive(name, {**bundle(ROOT / folder), **metadata}))
+        archive(name, {**bundle(ROOT / folder), **metadata})
 
     runtimes = {"Zig.txt": "LICENSE", "mingw-w64.txt": "lib/libc/mingw/COPYING",
                 "libc++.txt": "lib/libcxx/LICENSE.TXT", "libc++abi.txt": "lib/libcxxabi/LICENSE.TXT",
                 "libunwind.txt": "lib/libunwind/LICENSE.TXT"}
     notices = {"licenses/" + n: zig / p for n,p in runtimes.items()}
-    packages.append(archive("Windows-x64-VST3.zip", {**metadata, **notices,
-                            **bundle(ROOT / "build/windows/Overglint.vst3")}))
-    packages.append(archive("JSFX.zip", {**COMMON, "README.md": ROOT / "README.md",
-                            "Overglint/Overglint.jsfx": ROOT / "jsfx/Overglint.jsfx",
-                            "Overglint/panel.png": ROOT / "jsfx/panel.png",
-                            "source/ui/art.py": ROOT / "ui/art.py"}))
+    archive("Windows-x64-VST3.zip", {**metadata, **notices, **bundle(ROOT / "build/windows/Overglint.vst3")})
+    archive("JSFX.zip", {**COMMON, "README.md": ROOT / "README.md",
+                         "Overglint/Overglint.jsfx": ROOT / "jsfx/Overglint.jsfx",
+                         "Overglint/panel.png": ROOT / "jsfx/panel.png",
+                         "source/ui/art.py": ROOT / "ui/art.py"})
+
+
+def checksums():
+    packages = [p for p in OUT.glob(f"{PREFIX}-*") if p.name.endswith((".zip", ".tar.gz"))]
     checks = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(packages))
     (OUT / "SHA256SUMS").write_text(checks, encoding="utf-8")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--zig-root", type=Path, required=True, help="Zig distribution used for Windows")
-    package(parser.parse_args().zig_root.resolve())
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--zig-root", type=Path, help="Zig distribution used for Windows")
+    target.add_argument("--macos", action="store_true", help="Package only the macOS bundles and source")
+    args = parser.parse_args()
+    package(None if args.macos else args.zig_root.resolve())
+    checksums()

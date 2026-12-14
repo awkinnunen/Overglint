@@ -1,0 +1,87 @@
+name: macOS VST3 and AU
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish tested archives on main
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/macos.yml
+      - desktop/**
+      - dpf/**
+      - include/**
+      - overglint.c
+      - tools/package.py
+      - tests/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: desktop/build-macos.sh
+      - run: python3 tools/package.py --macos
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: macos-zips
+          if-no-files-found: error
+          path: |
+            downloads/Overglint-1.0.0-macOS-*.zip
+            downloads/Overglint-1.0.0-source.zip
+            downloads/SHA256SUMS
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: macos-zips
+          path: downloads
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: >-
+          python3 -m pip install --only-binary=:all: numpy==1.26.4 pedalboard==0.9.17
+      - run: tests/macos.sh
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main' && (inputs.publish || contains(github.event.head_commit.message, '[publish macOS]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: macos-zips
+          path: downloads
+      - name: Verify and publish the exact tested packages
+        working-directory: downloads
+        run: |
+          sha256sum --check SHA256SUMS
+          git add Overglint-1.0.0-macOS-{VST3,AU}.zip Overglint-1.0.0-source.zip SHA256SUMS
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish tested universal macOS VST3 and AU packages"
+          git push origin HEAD:main
