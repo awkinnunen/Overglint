@@ -150,3 +150,11 @@ SOFTWARE.
 
 
 Liberation Sans is used to render artwork (SIL Open Font License 1.1). Fonts are supplied by the system.
+
+Desktop editor (VST3 and Audio Unit, version 1.1.0 and later)
+
+DGL is part of the DISTRHO Plugin Framework. Pugl is copyright 2011-2022
+David Robillard. The editor decodes built-in PNG data with Sean Barrett's
+public-domain stb_image. The build renders the numeric and button labels
+using DejaVu Sans. See licenses/ in the desktop packages for additional
+copyright and license notices and corresponding-source.zip for sources.

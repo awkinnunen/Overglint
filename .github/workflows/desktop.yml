@@ -1,0 +1,116 @@
+name: Packaged VST3 and AU
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, desktop-ui]
+    paths:
+      - .github/workflows/desktop.yml
+      - desktop/**
+      - include/**
+      - modgui/panel.png
+      - overglint.c
+      - tools/**
+      - tests/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, system: Linux-x86_64}
+          - {os: windows-2022, system: Windows-x64}
+          - {os: macos-15-intel, system: macOS}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: >-
+          python -m pip install --only-binary=:all: numpy==2.2.6 pedalboard==0.9.26 pillow==11.3.0
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev pkg-config xvfb xauth xdotool
+          make
+          python tests/dsp.py
+      - if: runner.os != 'macOS'
+        run: |
+          cmake -S desktop -B build/native -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native --config Release --parallel 3
+      - if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = x86_64
+          desktop/build-macos.sh
+      - run: python tools/desktop.py
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1440x1000x24 +extension GLX" python tests/install.py
+      - if: runner.os != 'Linux'
+        run: python tests/install.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ matrix.system }}
+          path: build/packages/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: preview-${{ matrix.system }}
+          path: build/previews/
+          if-no-files-found: error
+
+  apple-silicon:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: macOS
+          path: build/packages
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: >-
+          python -m pip install --only-binary=:all: numpy==2.2.6 pedalboard==0.9.26 pillow==11.3.0
+      - run: |
+          test "$(uname -m)" = arm64
+          test "$(python -c 'import platform; print(platform.machine())')" = arm64
+          python tests/install.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: preview-Apple-Silicon
+          path: build/previews/
+          if-no-files-found: error
+
+  stage:
+    needs: apple-silicon
+    if: github.ref == 'refs/heads/desktop-ui' && contains(github.event.head_commit.message, '[stage 1.1.0]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: build/release
+      - run: |
+          python3 tools/collect.py
+          (cd downloads && sha256sum --check SHA256SUMS)
+          git add downloads/Overglint-1.1.0-*.zip downloads/SHA256SUMS
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Stage verified Overglint 1.1.0 desktop archives"
+          git push origin HEAD:desktop-ui
