@@ -2,6 +2,7 @@
 """Install only the ZIP contents into a clean test host, then exercise the plug-ins."""
 import hashlib
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,6 +21,21 @@ def run(*args, **kwargs):
     subprocess.run(args, cwd=ROOT, timeout=100, check=True, **kwargs)
 
 
+def check_editor(path):
+    result = subprocess.run([sys.executable, "tests/editor.py", path], timeout=35, cwd=ROOT,
+                            env={**os.environ, "OVERGLINT_TRACE_EDITOR": "1"},
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    print(result.stdout, flush=True)
+    result.check_returncode()
+    match = re.search(r"Overglint frame (\d+)x(\d+) (\w+) (\w+) (\w+) (\w+)", result.stdout)
+    if not match or int(match[1]) < 600 or int(match[2]) < 450:
+        raise RuntimeError(f"No usable custom editor frame from {path}")
+    for color, expected in zip(match.groups()[2:], ("1c303c", "f0b765", "70d6ce", "70d6ce")):
+        if max(abs(x-y) for x,y in zip(bytes.fromhex(color), bytes.fromhex(expected))) > 18:
+            raise RuntimeError(f"Incorrect panel color {color}, expected {expected}")
+    print("PASS custom editor artwork, threshold arc, Mix and mode", path.name)
+
+
 def install(base, package, fmt, directory):
     suffix = "component" if fmt == "AU" else "vst3"
     name = f"Overglint.{suffix}"
@@ -27,7 +43,10 @@ def install(base, package, fmt, directory):
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
     unpack = base / fmt
-    shutil.unpack_archive(package, unpack)
+    if sys.platform == "darwin":
+        run("ditto", "-x", "-k", package, unpack)
+    else:
+        shutil.unpack_archive(package, unpack)
     for f in ("COPYING", "THIRD-PARTY-NOTICES.txt"):
         if (unpack/f).read_bytes() != (ROOT/f).read_bytes():
             raise ValueError(f"{package}: {f} mismatch")
@@ -35,8 +54,6 @@ def install(base, package, fmt, directory):
         raise ValueError("Wrong source archive")
     if sys.platform == "darwin":
         # ditto preserves executable permissions and the bundle signature.
-        shutil.rmtree(unpack)
-        run("ditto", "-x", "-k", package, unpack)
         run("codesign", "--verify", "--strict", "--all-architectures", unpack/name)
         run("lipo", unpack/name/"Contents/MacOS/Overglint", "-verify_arch", "arm64", "x86_64")
         if fmt == "AU":
@@ -77,9 +94,15 @@ def check():
                 directory = Path("/Library/Audio/Plug-Ins/Components")
             package = manifest[f"Overglint-1.1.0-{SYSTEM}-{fmt}.zip"]
             bundle = install(base, package, fmt, directory)
+            if sys.platform == "win32":
+                # Pedalboard on Windows scans the module inside the VST3 bundle.
+                # Independently validate discovery via the outer folder in pluginval.
+                if HOSTED:
+                    run(ROOT/"build/validator/pluginval.exe", "--strictness-level", "5", "--validate", bundle)
+                bundle = bundle / "Contents/x86_64-win/Overglint.vst3"
             run(sys.executable, "tests/host.py", bundle)
             if HOSTED:
-                run(sys.executable, "tests/editor.py", bundle)
+                check_editor(bundle)
 
 
 if __name__ == "__main__":

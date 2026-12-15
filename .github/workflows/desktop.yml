@@ -16,6 +16,25 @@ permissions:
   contents: read
 
 jobs:
+  packaged-lv2:
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, package: Linux-x86_64}
+          - {os: ubuntu-24.04-arm, package: Dwarf}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: |
+          cd downloads
+          sha256sum --check SHA256SUMS
+          mkdir -p ~/.lv2
+          tar -xzf Overglint-1.0.0-${{ matrix.package }}-LV2.tar.gz -C ~/.lv2 Overglint.lv2
+          cd ..
+          python3 tests/dsp.py ~/.lv2/Overglint.lv2/overglint.so
+
   build:
     strategy:
       fail-fast: false
@@ -40,9 +59,16 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev pkg-config xvfb xauth xdotool
+          sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev pkg-config xvfb xauth openbox xdotool
           make
           python tests/dsp.py
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/validator | Out-Null
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile build/validator.zip
+          if ((Get-FileHash build/validator.zip).Hash -ne 'c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab') { throw 'pluginval checksum mismatch' }
+          Expand-Archive build/validator.zip build/validator
       - if: runner.os != 'macOS'
         run: |
           cmake -S desktop -B build/native -DCMAKE_BUILD_TYPE=Release
@@ -53,7 +79,7 @@ jobs:
           desktop/build-macos.sh
       - run: python tools/desktop.py
       - if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1440x1000x24 +extension GLX" python tests/install.py
+        run: xvfb-run -a -s "-screen 0 1440x1000x24 +extension GLX" sh -ec 'openbox & sleep 2 && python tests/install.py'
       - if: runner.os != 'Linux'
         run: python tests/install.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -61,7 +87,8 @@ jobs:
           name: ${{ matrix.system }}
           path: build/packages/
           if-no-files-found: error
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: preview-${{ matrix.system }}
           path: build/previews/
@@ -88,14 +115,9 @@ jobs:
           test "$(uname -m)" = arm64
           test "$(python -c 'import platform; print(platform.machine())')" = arm64
           python tests/install.py
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: preview-Apple-Silicon
-          path: build/previews/
-          if-no-files-found: error
 
   stage:
-    needs: apple-silicon
+    needs: [apple-silicon, packaged-lv2]
     if: github.ref == 'refs/heads/desktop-ui' && contains(github.event.head_commit.message, '[stage 1.1.0]')
     runs-on: ubuntu-latest
     timeout-minutes: 5

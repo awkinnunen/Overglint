@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 // Only the embedded atlas is decoded. No file or image loading in the DSP.
@@ -97,6 +98,7 @@ bool isOffset(int i) { return i >= offset && i < offset+4; }
 
 class OverglintUI final : public UI {
     GLuint texture = 0;
+    bool traceFrame = std::getenv("OVERGLINT_TRACE_EDITOR") != nullptr;
     float values[count] = {};
     int dragging = -1, last = -1;
     unsigned clickTime = 0;
@@ -208,6 +210,28 @@ class OverglintUI final : public UI {
         return true;
     }
 
+    // Optional first-frame diagnostics for hosts without screen-capture access.
+    // Read four pixels of our own OpenGL surface, never the system desktop.
+    void reportFrame(const Layout& layout) {
+        GLint view[4] = {};
+        glGetIntegerv(GL_VIEWPORT, view);
+        if (view[2] <= 0 || view[3] <= 0) return;
+        const auto sample = [&](double x, double y) {
+            GLubyte pixel[4] = {};
+            const int px = int((layout.left+x*layout.scale)*view[2]/getWidth());
+            const int py = int((layout.top+y*layout.scale)*view[3]/getHeight());
+            glReadPixels(view[0]+px, view[1]+view[3]-1-py, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
+            return (unsigned(pixel[0])<<16) | (unsigned(pixel[1])<<8) | pixel[2];
+        };
+        const unsigned panel = sample(70, 145);
+        const unsigned arcColor = sample(102, 197);
+        const unsigned mixColor = sample(412, 152);
+        const unsigned button = sample(518, 35);
+        std::fprintf(stderr, "Overglint frame %dx%d %06x %06x %06x %06x\n",
+                     view[2], view[3], panel, arcColor, mixColor, button);
+        traceFrame = false;
+    }
+
     void onDisplay() override {
         if (!texture && !upload()) return;
         glBindTexture(GL_TEXTURE_2D, texture);
@@ -256,6 +280,7 @@ class OverglintUI final : public UI {
         }
         glPopMatrix();
         glBindTexture(GL_TEXTURE_2D, 0);
+        if (traceFrame && getWidth() && getHeight()) reportFrame(layout);
     }
 
 public:
