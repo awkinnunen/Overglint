@@ -34,6 +34,25 @@ The bundles are ad hoc signed and have no Apple notarization. If macOS blocks a 
 
 The four meters show the level added by each dynamics band after its enable, Mix and output gain. Each displays the higher left/right peak with a 220 ms decay. The exciter has its own return. Shift-drag for finer adjustments or double-click to reset a continuous control.
 
+## How input level affects fundamental gain
+
+Overglint gives quieter high frequencies more lift. At 16 kHz, the fundamental rose by **5.25 dB** with a −24 dBFS input and **1.63 dB** with a −12 dBFS input. At 1.5 kHz, the quieter tone dipped by 2.52 dB and the louder one by 1.12 dB.
+
+The top graph tracks the level change at the original sine frequency. The smaller graphs show the second, third and fourth harmonics added by the exciter. Both input levels use the same settings.
+
+![Fundamental gain across 20 Hz to 20 kHz. The quieter input shows a deeper dip around 1.5 kHz and more high-frequency lift.](docs/overglint-fundamental-gain.svg)
+
+[Full-size chart](docs/overglint-fundamental-gain.svg) · [Measurement data (CSV)](docs/overglint-fundamental-gain.csv)
+
+<details>
+<summary>Measurement method</summary>
+
+We tested the Overglint 1.1.0 Linux VST3 at 48 kHz in Upper Bands mode with Master Threshold at −40 dBFS, Mix at 100% and Exciter at 50%. The stepped sweep covered 620 frequencies from 20 Hz to 20 kHz at two peak input levels. Each tone ran for one second before the 200 ms analysis window.
+
+Fundamental gain is the ratio in dB of the output to the input at the test frequency. To isolate the exciter, we subtracted a matching render with Exciter at 0% and measured each harmonic relative to the input tone. The CSV leaves harmonic fields blank above 20 kHz or below −120 dB relative to the input. The peak table reports the highest output sample across all frequencies, first within the analysis window and then over the entire tone including its onset.
+
+</details>
+
 ## Harmonic path
 
 - H2 and H3 take a 4–7 kHz feed from dry Presence plus its processed return. H2 squares that feed. H3 uses a cubic stage with 2× interpolation and decimation. Each has a separate high-pass return.
