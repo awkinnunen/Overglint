@@ -54,6 +54,11 @@ def inspect():
             view = panel()
             if view is not None:
                 crop, left, top, scale = view
+                # This section is a smooth gradient across the two panel textures.
+                row = np.asarray(crop, dtype=np.int16)[round(12*scale)]
+                seam = round(511*scale)
+                if np.abs(np.diff(row[seam-5:seam+6], axis=0)).max() > 3:
+                    raise RuntimeError("Visible seam in the panel background")
                 dest = Path("build/previews")
                 dest.mkdir(parents=True, exist_ok=True)
                 crop.save(dest / (bundle.name + ".png"))

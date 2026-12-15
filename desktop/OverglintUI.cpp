@@ -23,6 +23,8 @@ namespace {
 using namespace Overglint;
 constexpr unsigned paper = 0xf5f2e7, mint = 0x70d6ce, gold = 0xf0b765, muted = 0xb2b9b4;
 constexpr int mode = 0, drive = 1, mix = 2, meter = 4, offset = 8, toggle = 12, exciter = 17;
+// Leave two pixels on each side of the panel seam for linear filtering.
+constexpr int tileOrigin = 1020, seam = 1022;
 constexpr double pi = 3.141592653589793;
 
 void ink(unsigned color) {
@@ -38,7 +40,7 @@ void sprite(double u, double v, double w, double h, double x, double y,
             double scale, unsigned color) {
     ink(color);
     glEnable(GL_TEXTURE_2D);
-    if (u >= 1024) u -= 1024;
+    if (u >= seam) u -= tileOrigin;
     glBegin(GL_QUADS);
     glTexCoord2d(u/1024, v/1024);         glVertex2d(x,y);
     glTexCoord2d((u+w)/1024, v/1024);     glVertex2d(x+w*scale,y);
@@ -127,7 +129,7 @@ class OverglintUI final : public UI {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1024, h, 0, GL_RGBA,
-                         GL_UNSIGNED_BYTE, pixels + 4*1024*i);
+                         GL_UNSIGNED_BYTE, pixels + 4*tileOrigin*i);
             GLint width = 0;
             glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
             valid = width == 1024;
@@ -264,9 +266,9 @@ class OverglintUI final : public UI {
         glTranslated(layout.left, layout.top, 0);
         glScaled(layout.scale, layout.scale, 1);
         glBindTexture(GL_TEXTURE_2D, texture[0]);
-        sprite(0,0,1024,972,0,0,.5,0xffffff);
+        sprite(0,0,seam,972,0,0,.5,0xffffff);
         glBindTexture(GL_TEXTURE_2D, texture[1]);
-        sprite(1024,0,256,972,512,0,.5,0xffffff);
+        sprite(seam,0,1280-seam,972,seam*.5,0,.5,0xffffff);
         for (int m=0; m<2; ++m) {
             bool selected = true;
             for (int j=0; j<4; ++j)
