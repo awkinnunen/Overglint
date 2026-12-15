@@ -59,7 +59,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev pkg-config xvfb xauth openbox xdotool
+          sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev pkg-config xvfb xauth openbox xdotool x11-utils
           make
           python tests/dsp.py
       - if: runner.os == 'Windows'
@@ -79,7 +79,7 @@ jobs:
           desktop/build-macos.sh
       - run: python tools/desktop.py
       - if: runner.os == 'Linux'
-        run: xvfb-run -a -s "-screen 0 1440x1000x24 +extension GLX" sh -ec 'openbox & sleep 2 && python tests/install.py'
+        run: xvfb-run -a -s "-screen 0 1440x1000x24 +extension GLX" sh -ec 'openbox & sleep 1; xmessage -geometry 180x80+5+5 "Overglint test" & sleep 1; python tests/install.py'
       - if: runner.os != 'Linux'
         run: python tests/install.py
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "DistrhoUI.hpp"
+#include "DistrhoPluginUtils.hpp"
 #include "OpenGL-include.hpp"
 #include "Controls.hpp"
 #include "Atlas.hpp"
@@ -17,6 +18,7 @@
 #include "src/nanovg/stb_image.h"
 
 START_NAMESPACE_DISTRHO
+float readMeter(void* plugin, unsigned index) noexcept;
 namespace {
 using namespace Overglint;
 constexpr unsigned paper = 0xf5f2e7, mint = 0x70d6ce, gold = 0xf0b765, muted = 0xb2b9b4;
@@ -36,11 +38,12 @@ void sprite(double u, double v, double w, double h, double x, double y,
             double scale, unsigned color) {
     ink(color);
     glEnable(GL_TEXTURE_2D);
+    if (u >= 1024) u -= 1024;
     glBegin(GL_QUADS);
-    glTexCoord2d(u/2048, v/1024);         glVertex2d(x,y);
-    glTexCoord2d((u+w)/2048, v/1024);     glVertex2d(x+w*scale,y);
-    glTexCoord2d((u+w)/2048, (v+h)/1024); glVertex2d(x+w*scale,y+h*scale);
-    glTexCoord2d(u/2048, (v+h)/1024);     glVertex2d(x,y+h*scale);
+    glTexCoord2d(u/1024, v/1024);         glVertex2d(x,y);
+    glTexCoord2d((u+w)/1024, v/1024);     glVertex2d(x+w*scale,y);
+    glTexCoord2d((u+w)/1024, (v+h)/1024); glVertex2d(x+w*scale,y+h*scale);
+    glTexCoord2d(u/1024, (v+h)/1024);     glVertex2d(x,y+h*scale);
     glEnd();
     glDisable(GL_TEXTURE_2D);
 }
@@ -97,7 +100,8 @@ bool isSwitch(int i) { return i >= toggle && i < toggle+4; }
 bool isOffset(int i) { return i >= offset && i < offset+4; }
 
 class OverglintUI final : public UI {
-    GLuint texture = 0;
+    GLuint texture[2] = {};
+    void* meterSource = nullptr;
     bool traceFrame = std::getenv("OVERGLINT_TRACE_EDITOR") != nullptr;
     float values[count] = {};
     int dragging = -1, last = -1;
@@ -113,13 +117,34 @@ class OverglintUI final : public UI {
         int w, h, channels;
         auto* pixels = stbi_load_from_memory(embeddedAtlas, sizeof(embeddedAtlas), &w, &h, &channels, 4);
         if (!pixels) return false;
-        glGenTextures(1, &texture);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        // A Windows software OpenGL context can be limited to 1024 pixels.
+        // Split the 2048-wide atlas without reducing label or panel detail.
+        glGenTextures(2, texture);
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, w);
+        bool valid = w == 2048 && h == 1024;
+        for (int i=0; valid && i<2; ++i) {
+            glBindTexture(GL_TEXTURE_2D, texture[i]);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1024, h, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, pixels + 4*1024*i);
+            GLint width = 0;
+            glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+            valid = width == 1024;
+        }
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
         stbi_image_free(pixels);
-        return texture != 0;
+        if (!valid) {
+            glDeleteTextures(2, texture);
+            texture[0] = texture[1] = 0;
+        }
+        return valid;
+    }
+
+    void uiIdle() override {
+        if (meterSource)
+            for (unsigned i=0; i<4; ++i)
+                parameterChanged(meter+i, readMeter(meterSource, i));
     }
 
     void parameterChanged(uint32_t i, float value) override {
@@ -233,13 +258,15 @@ class OverglintUI final : public UI {
     }
 
     void onDisplay() override {
-        if (!texture && !upload()) return;
-        glBindTexture(GL_TEXTURE_2D, texture);
+        if (!texture[0] && !upload()) return;
         const Layout layout(getWidth(), getHeight());
         glPushMatrix();
         glTranslated(layout.left, layout.top, 0);
         glScaled(layout.scale, layout.scale, 1);
-        sprite(0,0,1280,972,0,0,.5,0xffffff);
+        glBindTexture(GL_TEXTURE_2D, texture[0]);
+        sprite(0,0,1024,972,0,0,.5,0xffffff);
+        glBindTexture(GL_TEXTURE_2D, texture[1]);
+        sprite(1024,0,256,972,512,0,.5,0xffffff);
         for (int m=0; m<2; ++m) {
             bool selected = true;
             for (int j=0; j<4; ++j)
@@ -286,11 +313,13 @@ class OverglintUI final : public UI {
 public:
     OverglintUI() {
         for (unsigned i=0; i<count; ++i) values[i] = controls[i].initial;
+        if (std::strcmp(getPluginFormatName(), "VST3") == 0)
+            meterSource = getPluginInstancePointer();
         setGeometryConstraints(640, 486, true);
     }
     ~OverglintUI() override {
         finish();
-        if (texture) glDeleteTextures(1, &texture);
+        if (texture[0]) glDeleteTextures(2, texture);
     }
 };
 }

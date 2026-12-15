@@ -8,6 +8,8 @@
 #define DISTRHO_PLUGIN_NUM_INPUTS 2
 #define DISTRHO_PLUGIN_NUM_OUTPUTS 2
 #define DISTRHO_PLUGIN_HAS_UI 1
+// Keep DSP and controller together so hosts need not echo output meters back.
+#define DISTRHO_PLUGIN_WANT_DIRECT_ACCESS 1
 #define DISTRHO_PLUGIN_CLAP_ID "io.github.awkinnunen.overglint.au"
 #define DISTRHO_UI_DEFAULT_WIDTH 768
 #define DISTRHO_UI_DEFAULT_HEIGHT 583

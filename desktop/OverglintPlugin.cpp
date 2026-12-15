@@ -2,6 +2,7 @@
 #include "DistrhoPlugin.hpp"
 #include "lv2.h"
 #include <algorithm>
+#include <atomic>
 #include "Controls.hpp"
 
 START_NAMESPACE_DISTRHO
@@ -11,6 +12,7 @@ class OverglintPlugin final : public Plugin {
     const LV2_Descriptor* dsp = lv2_descriptor(0);
     LV2_Handle instance = nullptr;
     float values[count] = {};
+    std::atomic<float> meters[4];
 
     void prepare(double rate) {
         if (instance) dsp->cleanup(instance);
@@ -22,6 +24,7 @@ class OverglintPlugin final : public Plugin {
 public:
     OverglintPlugin() : Plugin(count, 0, 0) {
         for (unsigned i = 0; i < count; ++i) values[i] = controls[i].initial;
+        for (auto& level : meters) level.store(-72.f, std::memory_order_relaxed);
         prepare(getSampleRate());
     }
     ~OverglintPlugin() override { if (instance) dsp->cleanup(instance); }
@@ -69,8 +72,18 @@ public:
             dsp->connect_port(instance, 2 + ch, outputs[ch]);
         }
         dsp->run(instance, frames);
+        for (unsigned i=0; i<4; ++i)
+            meters[i].store(values[4+i], std::memory_order_relaxed);
+    }
+    float meterLevel(unsigned i) const noexcept {
+        return meters[i].load(std::memory_order_relaxed);
     }
 };
+}
+// Some VST3 hosts discard read-only parameter changes from the audio thread.
+// The editor takes its own lock-free snapshot once per idle cycle.
+float readMeter(void* plugin, unsigned index) noexcept {
+    return static_cast<OverglintPlugin*>(static_cast<Plugin*>(plugin))->meterLevel(index);
 }
 Plugin* createPlugin() { return new OverglintPlugin(); }
 END_NAMESPACE_DISTRHO

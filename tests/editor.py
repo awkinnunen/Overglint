@@ -16,6 +16,30 @@ if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
 
 bundle = Path(sys.argv[1])
 plugin = load_plugin(str(bundle.resolve()))
+if sys.platform == "linux":
+    # JUCE may query a property of the absent active window on a new Xvfb
+    # display. Log that query and keep the default handler for other errors.
+    import ctypes as C
+
+    class XError(C.Structure):
+        _fields_ = [("type", C.c_int), ("display", C.c_void_p), ("resource", C.c_ulong),
+                    ("serial", C.c_ulong), ("error", C.c_ubyte), ("request", C.c_ubyte)]
+
+    Handler = C.CFUNCTYPE(C.c_int, C.c_void_p, C.POINTER(XError))
+    x11 = C.CDLL("libX11.so.6")
+    x11.XSetErrorHandler.argtypes = [Handler]
+    x11.XSetErrorHandler.restype = Handler
+
+    @Handler
+    def handle(display, event):
+        e = event.contents
+        if (e.error, e.request, e.resource) == (3, 20, 0):
+            print("Xvfb: X_GetProperty on an absent window", flush=True)
+            return 0
+        return previous(display, event)
+
+    previous = x11.XSetErrorHandler(handle)
+
 stop = threading.Event()
 results = []
 
