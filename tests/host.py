@@ -29,6 +29,10 @@ def check(path):
             dry = render(signal, rate, 0, 1)
             np.testing.assert_allclose(dry, signal[0, -len(dry):], atol=1e-6)
             clean = render(signal, rate, 1, 0)
+            delta = np.sqrt(np.mean((clean - dry)**2))
+            if not delta > .001:
+                raise ValueError(f"{rate} Hz, {feed} Hz feed, no band processing")
+            print(f"{rate} Hz, {feed} Hz feed, bands vs dry {20*np.log10(delta):.2f} dBFS RMS")
             wet = render(signal, rate, 1, 1)
             spectrum = 2 * np.abs(np.fft.rfft(wet - clean)) / len(wet)
             for order in orders:
