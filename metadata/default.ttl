@@ -1,0 +1,22 @@
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pset: <http://lv2plug.in/ns/ext/presets#> .
+
+<urn:plugarikehitys:a-stretch#default> a pset:Preset ;
+    lv2:appliesTo <urn:plugarikehitys:a-stretch> ;
+    rdfs:label "Default" ;
+    lv2:port
+        [ lv2:symbol "mode" ; pset:value 1 ],
+        [ lv2:symbol "drive" ; pset:value 0 ],
+        [ lv2:symbol "mix" ; pset:value 100 ],
+        [ lv2:symbol "output" ; pset:value 0 ],
+        [ lv2:symbol "threshold_low" ; pset:value 0 ],
+        [ lv2:symbol "threshold_mid" ; pset:value 0 ],
+        [ lv2:symbol "threshold_presence" ; pset:value 0 ],
+        [ lv2:symbol "threshold_air" ; pset:value 0 ],
+        [ lv2:symbol "enable_low" ; pset:value -1 ],
+        [ lv2:symbol "enable_mid" ; pset:value -1 ],
+        [ lv2:symbol "enable_presence" ; pset:value -1 ],
+        [ lv2:symbol "enable_air" ; pset:value -1 ],
+        [ lv2:symbol "h2_amount" ; pset:value 0 ],
+        [ lv2:symbol "exciter" ; pset:value 0 ] .

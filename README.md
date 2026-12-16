@@ -14,9 +14,9 @@ Overglint is a stereo audio enhancer for bringing out breath, consonants and upp
 | Windows x64 · VST3 | [Overglint 1.1.1 Windows VST3](downloads/Overglint-1.1.1-Windows-x64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `C:\Program Files\Common Files\VST3\`. |
 | macOS · VST3 | [Overglint 1.1.1 Mac VST3](downloads/Overglint-1.1.1-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
 | macOS · Audio Unit (AUv2) | [Overglint 1.1.1 Mac AU](downloads/Overglint-1.1.1-macOS-AU.zip) | Copy `Overglint.component` into `/Library/Audio/Plug-Ins/Components/` for all users. Requires administrator access. |
-| MOD Dwarf · LV2 AArch64 | [Overglint 1.1.1 Dwarf LV2](downloads/Overglint-1.1.1-Dwarf-LV2.tar.gz) | Install the extracted Overglint.lv2 bundle using your MOD installation workflow and reload the pedalboard. Includes a MOD editor. |
+| MOD Dwarf · LV2 AArch64 | [Overglint 1.1.2 Dwarf LV2](downloads/Overglint-1.1.2-Dwarf-LV2.tar.gz) | Install the extracted Overglint.lv2 bundle using your MOD installation workflow and reload the pedalboard. Includes a MOD editor. |
 
-[1.1.1 source with desktop dependencies](downloads/Overglint-1.1.1-source.zip) · [LV2 source](downloads/Overglint-1.1.1-LV2-source.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+[1.1.2 Dwarf source](downloads/Overglint-1.1.2-LV2-source.zip) · [MOD Plugin Builder](mod-plugin-builder/) · [1.1.1 source with desktop dependencies](downloads/Overglint-1.1.1-source.zip) · [LV2 source](downloads/Overglint-1.1.1-LV2-source.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
 **Version 1.1.1** reduces CPU use in LV2, VST3 and AU. The DSP can process both stereo channels in parallel while keeping each channel’s filters and dynamics independent. The band detectors keep tracking the input when muted. The controls, plug-in IDs and exciter harmonics are unchanged. JSFX uses a separate implementation and remains at 1.0.0.
 

@@ -5,5 +5,5 @@
  modgui:resourcesDirectory <modgui> ; modgui:iconTemplate <modgui/icon.html> ;
  modgui:stylesheet <modgui/style.css> ; modgui:javascript <modgui/editor.js> ;
  modgui:screenshot <modgui/screenshot.png> ; modgui:thumbnail <modgui/thumbnail.png> ;
- modgui:brand "Plugarikehitys" ; modgui:label "Overglint" ;
+ modgui:brand "awkinnunen" ; modgui:label "Overglint" ;
  modgui:monitoredOutputs [ lv2:symbol "added_low" ], [ lv2:symbol "added_mid" ], [ lv2:symbol "added_presence" ], [ lv2:symbol "added_air" ] ] .

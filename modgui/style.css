@@ -4,3 +4,10 @@
 .overglint .overglint-control {position:absolute;margin:0;padding:0;border:0;background:transparent;touch-action:none;cursor:pointer;}
 .overglint .overglint-control[data-key="Threshold"] {cursor:ns-resize;}
 .overglint .overglint-control[data-key="Mix"], .overglint .overglint-control[data-key="Exciter"] {cursor:ew-resize;}
+.overglint .og-handle {position:absolute;left:0;top:0;width:256px;height:82px;cursor:move;}
+.overglint button.og-power {position:absolute;left:275px;top:28px;width:104px;height:39px;margin:0;padding:0;cursor:pointer;background:#172832;border:1px solid #49616d;border-radius:20px;box-shadow:inset 0 2px 3px #0005;font:700 12px Arial,sans-serif;letter-spacing:1px;color:#f5f2e7;}
+.overglint .og-power span {pointer-events:none;display:flex;align-items:center;justify-content:center;gap:8px;}
+.overglint .og-power span:before {content:"";width:9px;height:9px;border-radius:50%;background:#68818b;}
+.overglint .og-power .on:before {background:#70d6ce;box-shadow:0 0 7px #70d6ce;}
+.overglint .og-power span:after {content:"BYPASS";}
+.overglint .og-power .on:after {content:"ACTIVE";}

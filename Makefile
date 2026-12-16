@@ -4,7 +4,7 @@ WITH_X11 ?= 1
 CFLAGS ?= -O2 -Wall -Wextra
 UI_LIBS ?= -l:libcairo.so.2 -l:libX11.so.6
 RESOURCES := $(patsubst modgui/%,$(BUNDLE)/modgui/%,$(wildcard modgui/*))
-all: $(BUNDLE)/overglint.so $(BUNDLE)/manifest.ttl $(BUNDLE)/overglint.ttl $(BUNDLE)/modgui.ttl $(RESOURCES)
+all: $(BUNDLE)/overglint.so $(BUNDLE)/manifest.ttl $(BUNDLE)/default.ttl $(BUNDLE)/overglint.ttl $(BUNDLE)/modgui.ttl $(RESOURCES)
 ifeq ($(WITH_X11),1)
 all: $(BUNDLE)/editor.so $(BUNDLE)/editor.ttl
 endif
