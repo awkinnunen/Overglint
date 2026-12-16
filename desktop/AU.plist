@@ -20,7 +20,7 @@
 			<key>type</key>
 			<string>aufx</string>
 			<key>version</key>
-			<integer>65792</integer>
+			<integer>65793</integer>
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
@@ -42,9 +42,9 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>1.1.1</string>
 	<key>CFBundleVersion</key>
-	<string>1.1.0</string>
+	<string>1.1.1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>11.0</string>
 </dict>

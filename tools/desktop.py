@@ -8,7 +8,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build/native"
 OUT = ROOT / "build/packages"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 PREFIX = f"Overglint-{VERSION}"
 
 
@@ -36,7 +36,7 @@ def package():
     OUT.mkdir(exist_ok=True, parents=True)
     dpf = Path((BUILD / "dpf-path.txt").read_text().strip()).resolve()
     project = ("COPYING", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".github/workflows", "README.md",
-               "Makefile", "overglint.c", "desktop", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
+               "Makefile", "overglint.c", "desktop", "docs", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
     vendor = ("CMakeLists.txt", "LICENSE", "LICENSING.md", "dgl", "distrho", "cmake", "utils")
     files = {"Overglint/"+n: f for n, f in inventory(ROOT, project)}
     files.update({"Overglint/dpf/"+n: f for n, f in inventory(dpf, vendor)})

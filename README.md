@@ -9,16 +9,18 @@ Overglint is a stereo audio enhancer for bringing out breath, consonants and upp
 | Format | Package | Installation |
 | --- | --- | --- |
 | REAPER JSFX · Linux and Windows | [Overglint 1.0.0 JSFX](downloads/Overglint-1.0.0-JSFX.zip) | In REAPER, open **Options → Show REAPER resource path**. Copy the extracted Overglint folder into Effects. Refresh the FX browser. |
-| Linux x86-64 · LV2 | [Overglint 1.0.0 LV2](downloads/Overglint-1.0.0-Linux-x86_64-LV2.tar.gz) | Copy Overglint.lv2 into ~/.lv2 and rescan plugins. Includes a scalable X11 editor. |
-| Linux x86-64 · VST3 | [Overglint 1.1.0 Linux VST3](downloads/Overglint-1.1.0-Linux-x86_64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `~/.vst3/`. |
-| Windows x64 · VST3 | [Overglint 1.1.0 Windows VST3](downloads/Overglint-1.1.0-Windows-x64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `C:\Program Files\Common Files\VST3\`. |
-| macOS · VST3 | [Overglint 1.1.0 Mac VST3](downloads/Overglint-1.1.0-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
-| macOS · Audio Unit (AUv2) | [Overglint 1.1.0 Mac AU](downloads/Overglint-1.1.0-macOS-AU.zip) | Copy `Overglint.component` into `/Library/Audio/Plug-Ins/Components/` for all users. Requires administrator access. |
-| MOD Dwarf · LV2 AArch64 | [Overglint 1.0.0 Dwarf LV2](downloads/Overglint-1.0.0-Dwarf-LV2.tar.gz) | Install the extracted Overglint.lv2 bundle using your MOD installation workflow and reload the pedalboard. Includes a MOD editor. |
+| Linux x86-64 · LV2 | [Overglint 1.1.1 LV2](downloads/Overglint-1.1.1-Linux-x86_64-LV2.tar.gz) | Copy Overglint.lv2 into ~/.lv2 and rescan plugins. Includes a scalable X11 editor. |
+| Linux x86-64 · VST3 | [Overglint 1.1.1 Linux VST3](downloads/Overglint-1.1.1-Linux-x86_64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `~/.vst3/`. |
+| Windows x64 · VST3 | [Overglint 1.1.1 Windows VST3](downloads/Overglint-1.1.1-Windows-x64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `C:\Program Files\Common Files\VST3\`. |
+| macOS · VST3 | [Overglint 1.1.1 Mac VST3](downloads/Overglint-1.1.1-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
+| macOS · Audio Unit (AUv2) | [Overglint 1.1.1 Mac AU](downloads/Overglint-1.1.1-macOS-AU.zip) | Copy `Overglint.component` into `/Library/Audio/Plug-Ins/Components/` for all users. Requires administrator access. |
+| MOD Dwarf · LV2 AArch64 | [Overglint 1.1.1 Dwarf LV2](downloads/Overglint-1.1.1-Dwarf-LV2.tar.gz) | Install the extracted Overglint.lv2 bundle using your MOD installation workflow and reload the pedalboard. Includes a MOD editor. |
 
-[Desktop 1.1.0 source](downloads/Overglint-1.1.0-source.zip) · [1.0.0 source](downloads/Overglint-1.0.0-source.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+[1.1.1 source with desktop dependencies](downloads/Overglint-1.1.1-source.zip) · [LV2 source](downloads/Overglint-1.1.1-LV2-source.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
 
-**Desktop 1.1.0** adds the Overglint editor to VST3 and AU. The plug-ins share the existing DSP and parameter IDs. Close the host before replacing an older bundle. Install just one copy per format, then rescan. The editor uses OpenGL and includes the panel and readouts inside the plug-in. Choose the editor view in your host to see it. Use the host’s generic parameter view for Output and Legacy H2.
+**Version 1.1.1** reduces CPU use in LV2, VST3 and AU. The DSP can process both stereo channels in parallel while keeping each channel’s filters and dynamics independent. The band detectors keep tracking the input when muted. The controls, plug-in IDs and exciter harmonics are unchanged. JSFX uses a separate implementation and remains at 1.0.0.
+
+**Installing an update** · Close your host before replacing an older bundle. Install just one copy per format, then rescan. On MOD Dwarf, switch to a pedalboard without Overglint before replacing the bundle. The VST3 and AU editors use OpenGL. Use the host’s generic parameter view for Output and Legacy H2.
 
 **macOS** · Both plug-ins are universal binaries targeting macOS 11 or later on Apple silicon and Intel. Quit your audio host, unzip the package and copy the complete bundle to the folder listed above. In Finder, press Shift-Command-G to open the folder. Reopen your host and rescan plug-ins.
 
@@ -89,6 +91,23 @@ The Linux LV2 editor uses C99, make, X11 and Cairo. The Dwarf target needs an AA
 make
 python3 tests/dsp.py
 make WITH_X11=0 BUNDLE=build/dwarf/Overglint.lv2 CC=aarch64-linux-gnu-gcc
+```
+
+The Dwarf release uses Zig 0.17.1 with the Cortex-A35 target. To build both LV2 packages from a clean checkout and compare the Linux plug-in with the previous version, run the following on Linux x86-64.
+
+```sh
+make CC="zig cc -target x86_64-linux-gnu.2.17" \
+  CFLAGS="-O3 -Wall -Wextra -fno-math-errno -ffp-contract=on -fvisibility=hidden -s" \
+  build/linux/Overglint.lv2/overglint.so
+make
+make WITH_X11=0 BUNDLE=build/dwarf/Overglint.lv2 \
+  CC="zig cc -target aarch64-linux-gnu.2.17 -mcpu=cortex_a35" \
+  CFLAGS="-O3 -Wall -Wextra -fno-math-errno -ffp-contract=on -fvisibility=hidden -s"
+python3 tools/package.py --lv2
+mkdir -p build/reference
+tar -xzf downloads/Overglint-1.0.0-Linux-x86_64-LV2.tar.gz -C build/reference Overglint.lv2
+cc -std=c99 -O2 -Iinclude tests/lv2_compare.c -ldl -lm -o build/compare
+build/compare build/reference/Overglint.lv2/overglint.so build/linux/Overglint.lv2/overglint.so bench
 ```
 
 To regenerate the faceplate, install Pycairo and Liberation Sans and run `python3 ui/art.py`. Run `make artwork` to also render the editor screenshot and thumbnail.

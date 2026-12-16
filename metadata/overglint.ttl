@@ -9,7 +9,7 @@
     rdfs:comment """A four-band parallel audio enhancer with a harmonic exciter.
 
 Overglint adds its own dynamically processed bands to the dry signal. Upper Bands mixes the two high bands into the dry signal to bring out breath and vocal detail. All Bands uses all four bands. Each band has its own switch and threshold.""" ;
-    lv2:minorVersion 2 ; lv2:microVersion 0 ; lv2:port
+    lv2:minorVersion 2 ; lv2:microVersion 2 ; lv2:port
 [ a lv2:InputPort, lv2:AudioPort ; lv2:index 0 ; lv2:symbol "in_l" ; lv2:name "Left In" ],
 [ a lv2:InputPort, lv2:AudioPort ; lv2:index 1 ; lv2:symbol "in_r" ; lv2:name "Right In" ],
 [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "out_l" ; lv2:name "Left Out" ],

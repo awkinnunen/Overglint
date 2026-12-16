@@ -1,4 +1,4 @@
-name: Packaged VST3 and AU
+name: Packaged LV2, VST3 and AU
 on:
   workflow_dispatch:
   push:
@@ -7,7 +7,9 @@ on:
       - .github/workflows/desktop.yml
       - desktop/**
       - include/**
-      - modgui/panel.png
+      - Makefile
+      - metadata/**
+      - modgui/**
       - overglint.c
       - tools/**
       - tests/**
@@ -31,9 +33,13 @@ jobs:
           cd downloads
           sha256sum --check SHA256SUMS
           mkdir -p ~/.lv2
-          tar -xzf Overglint-1.0.0-${{ matrix.package }}-LV2.tar.gz -C ~/.lv2 Overglint.lv2
+          tar -xzf Overglint-1.1.1-${{ matrix.package }}-LV2.tar.gz -C ~/.lv2 Overglint.lv2
           cd ..
           python3 tests/dsp.py ~/.lv2/Overglint.lv2/overglint.so
+          mkdir -p build/reference
+          tar -xzf downloads/Overglint-1.0.0-${{ matrix.package }}-LV2.tar.gz -C build/reference Overglint.lv2
+          cc -std=c99 -O2 -Iinclude tests/lv2_compare.c -ldl -lm -o build/compare
+          build/compare build/reference/Overglint.lv2/overglint.so ~/.lv2/Overglint.lv2/overglint.so
 
   build:
     strategy:
@@ -118,7 +124,7 @@ jobs:
 
   stage:
     needs: [apple-silicon, packaged-lv2]
-    if: github.ref == 'refs/heads/desktop-ui' && contains(github.event.head_commit.message, '[stage 1.1.0]')
+    if: github.ref == 'refs/heads/desktop-ui' && contains(github.event.head_commit.message, '[stage 1.1.1]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -131,8 +137,8 @@ jobs:
       - run: |
           python3 tools/collect.py
           (cd downloads && sha256sum --check SHA256SUMS)
-          git add downloads/Overglint-1.1.0-*.zip downloads/SHA256SUMS
+          git add downloads/Overglint-1.1.1-*.zip downloads/SHA256SUMS
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Stage verified Overglint 1.1.0 desktop archives"
+          git commit -m "Stage verified Overglint 1.1.1 desktop archives"
           git push origin HEAD:desktop-ui

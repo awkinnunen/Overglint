@@ -10,7 +10,7 @@ all: $(BUNDLE)/editor.so $(BUNDLE)/editor.ttl
 endif
 $(BUNDLE) $(BUNDLE)/modgui:
 	mkdir -p "$@"
-$(BUNDLE)/overglint.so: overglint.c include/lv2.h | $(BUNDLE)
+$(BUNDLE)/overglint.so: overglint.c include/lv2.h include/dsp_sample.h | $(BUNDLE)
 	$(CC) $(CFLAGS) -std=c99 -fPIC -shared -Iinclude -o "$@" overglint.c -lm
 $(BUNDLE)/editor.so: ui/editor.c ui/cairo_api.h include/ui.h include/urid.h include/lv2.h | $(BUNDLE)
 	$(CC) $(CFLAGS) $(X11_CFLAGS) -std=c99 -fPIC -shared -Iinclude -o "$@" ui/editor.c $(UI_LIBS) -lm

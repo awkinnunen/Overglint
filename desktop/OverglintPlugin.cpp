@@ -31,7 +31,7 @@ public:
     const char* getLabel() const override { return "Overglint"; }
     const char* getMaker() const override { return DISTRHO_PLUGIN_BRAND; }
     const char* getLicense() const override { return "GPL-3.0-or-later"; }
-    uint32_t getVersion() const override { return d_version(1, 1, 0); }
+    uint32_t getVersion() const override { return d_version(1, 1, 1); }
 
     void initAudioPort(bool input, uint32_t i, AudioPort& p) override {
         Plugin::initAudioPort(input, i, p);

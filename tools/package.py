@@ -73,8 +73,28 @@ def package(zig):
                          "source/ui/art.py": ROOT / "ui/art.py"})
 
 
+def package_lv2():
+    """Only distribute the two native LV2 bundles and their build inputs."""
+    files = {}
+    for entry in ("COPYING", "THIRD-PARTY-NOTICES.txt", "README.md", "Makefile", "overglint.c",
+                  "include", "metadata", "modgui", "ui", "docs", "tests/dsp.py",
+                  "tests/lv2_compare.c", "tools/package.py"):
+        path = ROOT / entry
+        for f in (path.rglob("*") if path.is_dir() else [path]):
+            if f.is_file() and "__pycache__" not in f.parts:
+                files["Overglint/" + f.relative_to(ROOT).as_posix()] = f
+    OUT.mkdir(exist_ok=True)
+    source = archive("LV2-source.zip", files)
+    metadata = {**COMMON, "README.md": ROOT / "README.md", "corresponding-source.zip": source}
+    for target, folder in (("Linux-x86_64", "linux"), ("Dwarf", "dwarf")):
+        path = ROOT / "build" / folder / "Overglint.lv2"
+        if not (path / "overglint.so").is_file() or (path / "editor.so").exists() != (folder == "linux"):
+            raise ValueError(f"Unexpected LV2 bundle in {path}")
+        archive(f"{target}-LV2.tar.gz", {**bundle(path), **metadata})
+
+
 def checksums():
-    packages = [p for p in OUT.glob(f"{PREFIX}-*") if p.name.endswith((".zip", ".tar.gz"))]
+    packages = [p for p in OUT.glob("Overglint-*") if p.name.endswith((".zip", ".tar.gz"))]
     checks = "".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(packages))
     (OUT / "SHA256SUMS").write_text(checks, encoding="utf-8")
 
@@ -83,7 +103,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--zig-root", type=Path, help="Zig distribution used for Windows")
+    target.add_argument("--lv2", action="store_true", help="Package Linux and MOD LV2 only")
     target.add_argument("--macos", action="store_true", help="Package only the macOS bundles and source")
     args = parser.parse_args()
-    package(None if args.macos else args.zig_root.resolve())
+    if args.lv2:
+        PREFIX = "Overglint-1.1.1"
+        package_lv2()
+    else:
+        package(None if args.macos else args.zig_root.resolve())
     checksums()
