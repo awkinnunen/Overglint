@@ -1,5 +1,5 @@
 desc:Overglint
-version:1.0.0
+version:1.2.0
 tags:dynamics enhancer stereo
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Four-band parallel audio enhancer.
@@ -11,7 +11,7 @@ out_pin:Right
 slider1:1<0,1,1{All Bands,Upper Bands}>-Mode
 slider2:-40<-58,-22,0.01>-Master threshold (dBFS)
 slider3:100<0,100,0.01>-Mix (%)
-slider4:0<-24,12,0.01>-Legacy output trim (dB)
+slider4:0<-24,12,0.01>-Output (dB)
 slider5:0<-18,18,0.01>-Low threshold offset (dB)
 slider6:0<-18,18,0.01>-Mid threshold offset (dB)
 slider7:0<-18,18,0.01>-Presence threshold offset (dB)
@@ -21,7 +21,18 @@ slider10:0<0,2,1{Follow mode,Off,On}>-Mid enable
 slider11:0<0,2,1{Follow mode,Off,On}>-Presence enable
 slider12:0<0,2,1{Follow mode,Off,On}>-Air enable
 
-slider13:0<0,100,0.1>-Exciter (%)
+slider13:0<0,120,0.1>-Exciter (%)
+slider14:0<0,100,0.1>-Dyno amount (%)
+slider15:-24<-60,0,0.1>-Dyno master threshold (dBFS)
+slider16:1<0,2,1{Pre,Parallel,Post}>-Dyno routing
+slider17:0<-24,24,0.1>-Dyno Low threshold offset (dB)
+slider18:0<-24,36,0.1>-Dyno Mid threshold offset (dB)
+slider19:0<-24,24,0.1>-Dyno Presence threshold offset (dB)
+slider20:0<-24,24,0.1>-Dyno Air threshold offset (dB)
+slider21:1<0,1,1{Off,On}>-Dyno Low enable
+slider22:1<0,1,1{Off,On}>-Dyno Mid enable
+slider23:1<0,1,1{Off,On}>-Dyno Presence enable
+slider24:1<0,1,1{Off,On}>-Dyno Air enable
 
 @init
 ext_nodenorm=1;
@@ -51,7 +62,12 @@ bands=48; trims=52; trim_target=56; gains=60; gain_target=64; meters=68;
 // Exciter coefficients at 72..83, twelve state slots per channel.
 // H3 high-pass coefficients at 108, FIR weights at 112 and channel histories at 128 and 192.
 // H4 filter coefficients at 256..271, channel states at 272 and 296.
-memset(0,0,320);
+// Shared control arrays, followed by 4 x 64 slots per stereo side.
+d_thresh=320; d_target=324; d_on=328; d_switch=332; d_meter=336; d_sens=340;
+memset(0,0,896);
+d_sens[0]=6; d_sens[2]=18; d_sens[3]=30;
+projection=1-exp(-1/(srate*.035)); release80=exp(-1/(srate*.080));
+dyno=0; route=1;
 design(256,2000,1); design(260,3000,0);
 design(264,4000,1); design(268,12000,0);
 h4_release=exp(-1/(srate*.030));
@@ -101,11 +117,53 @@ function ramp(current,target) local(v) (
   v=current+smooth*(target-current);
   target===0 && v<meter_floor ? 0 : v;
 );
-function process_channel(z,x) local(i,sum,v,lvl,peak,mean,delta,speed,r,g,branch,presence_added,hz,feed,upper) (
+// Dyno holds a peak and the second and fourth moments per band.
+// Input FIR at 8, odd FIR at 24, integer delay at 40, cursor at 48.
+function colour(state,i,src,amount)
+  local(p,half,x,x2,power,fourth,lim,h2sq,held,en,corr,peak2,energy,linear,threshold,scale,diff,odd) (
+  !state[3] ? (memset(state,0,49); state[3]=1;);
+  x=src;
+  i>=2 ? (
+    p=state[48]; state[8+p]=src;
+    half=half_sample(state+8,p); x=state[8+((p+8)&15)];
+  );
+  x2=x*x; power=x2; fourth=x2*x2; lim=abs(x);
+  i>=2 ? (
+    h2sq=half*half; power=.5*(power+h2sq); fourth=.5*(fourth+h2sq*h2sq);
+    lim=max(lim,abs(half));
+  );
+  held=max(lim,state[0]*release80); en=state[1]+projection*(power-state[1]);
+  corr=state[2]+projection*(fourth-state[2]);
+  state[0]=held=held<10^(-14) ? 0 : held;
+  state[1]=en=en<10^(-28) ? 0 : en;
+  state[2]=corr=corr<10^(-40) ? 0 : corr;
+  peak2=held*held; energy=max(en,10^(-24));
+  linear=min(peak2*energy,corr); threshold=d_thresh[i];
+  scale=.65*amount/(energy*(peak2+threshold*threshold));
+  diff=scale*x*(linear-energy*x*x);
+  i>=2 ? (
+    state[24+p]=scale*half*(linear-energy*half*half);
+    odd=half_sample(state+24,p);
+    state[40+(p&7)]=diff;
+    diff=.5*(state[40+((p+1)&7)]+odd);
+    state[48]=(p+1)&15;
+  );
+  d_meter[i]=max(d_meter[i],abs(diff)/max(.000251188643,held));
+  diff;
+);
+function process_channel(z,x) local(i,sum,v,lvl,peak,mean,delta,speed,r,g,branch,presence_added,hz,feed,upper,state,amount,source,extra,added) (
   bands[0]=filter(0,z,x); bands[2]=filter(4,z+2,x); bands[3]=filter(8,z+4,x);
-  bands[1]=x-bands[0]-bands[2]; sum=0; i=0;
+  bands[1]=x-bands[0]-bands[2]; sum=0; added=0; i=0;
   loop(4,
-    v=bands[i]*drive*trims[i]; lvl=abs(v);
+    state=(z==left_state ? 384 : 640)+64*i; amount=dyno*d_on[i];
+    source=bands[i];
+    amount>0 ? (
+      route!=2 ? (
+        extra=colour(state,i,source,amount); added+=extra;
+        route==0 ? source+=extra;
+      );
+    ) : state[3]=0;
+    v=source*drive*trims[i]; lvl=abs(v);
     peak=max(lvl,z[6+i]*decay); mean=z[10+i];
     delta=.75*peak+.25*lvl-mean; speed=min(1,abs(delta)/(.04+mean));
     mean+=(slow+(fast-slow)*speed*speed)*delta;
@@ -114,6 +172,7 @@ function process_channel(z,x) local(i,sum,v,lvl,peak,mean,delta,speed,r,g,branch
     r=z[10+i]/.01; g=(i==3 ? 2.85 : 2.16227766)/sqrt(1+r*r);
     branch=gains[i]*min(.065,max(-.065,v*g))/trims[i];
     i==2 ? presence_added=branch/drive;
+    amount>0 && route==2 ? added+=colour(state,i,bands[i]+mix*branch/drive,amount);
     sum+=branch; meters[i]=max(meters[i],abs(branch*mix*output/drive)); i+=1;
   );
   upper=0;
@@ -128,24 +187,33 @@ function process_channel(z,x) local(i,sum,v,lvl,peak,mean,delta,speed,r,g,branch
     // after their feed filters (5 kHz for H2/H3, 2.5 kHz for H4).
     h3_rate_gain>0 ? upper+=11.48806*h3_rate_gain*third_harmonic(z==left_state ? 128 : 192,feed);
   );
-  output*(x+mix*(sum/drive+h2*upper));
+  output*(x+mix*(sum/drive+h2*upper)+added);
 );
 
 @block
-// Map the full slider onto the first 75 percent of the 0.10 curve.
-h2_fraction=slider13*.0075;
+// Keep the original curve through 100%. The last dial division adds 10%.
+h2_fraction=min(100,slider13)*.0075;
 h2_boost=2^(8*max(0,h2_fraction-.5));
 target_h2=8*h2_fraction*h2_boost*h2_rate_gain;
+target_h2*=1+.02*min(10,max(0,slider13-100));
+target_h2*=1+.01*max(0,slider13-110);
+fresh || dyno<.0001 ? route=floor(slider16+.5);
+dyno_target=route==floor(slider16+.5) ? slider14*.01 : 0;
+fresh ? dyno=dyno_target;
 target_drive=10^((-40-slider2)/20); target_mix=slider3/100; target_output=10^(slider4/20);
 i=0;
 loop(4,
   trim_target[i]=10^(-slider(5+i)/20); gain_target[i]=band_on(i);
-  fresh ? (trims[i]=trim_target[i]; gains[i]=gain_target[i];);
+  d_target[i]=10^((slider15+slider(17+i)-d_sens[i])/20);
+  d_switch[i]=slider(21+i)>=.5;
+  fresh ? (trims[i]=trim_target[i]; gains[i]=gain_target[i];
+           d_thresh[i]=d_target[i]; d_on[i]=d_switch[i];);
   i+=1;
 );
 fresh ? (h2=target_h2; drive=target_drive; mix=target_mix; output=target_output; fresh=0;);
 
 @sample
+dyno=ramp(dyno,dyno_target);
 h2=ramp(h2,target_h2);
 // Clear the delay lines once when the return has faded into silence.
 h2<=exciter_floor && exciter_active ? (
@@ -158,12 +226,14 @@ drive+=smooth*(target_drive-drive); mix=ramp(mix,target_mix); output+=smooth*(ta
 i=0;
 loop(4,
   trims[i]+=smooth*(trim_target[i]-trims[i]); gains[i]=ramp(gains[i],gain_target[i]);
+  d_thresh[i]+=smooth*(d_target[i]-d_thresh[i]); d_on[i]=ramp(d_on[i],d_switch[i]);
+  d_meter[i]=d_meter[i]<meter_floor ? 0 : d_meter[i]*meter_decay;
   meters[i]=meters[i]<meter_floor ? 0 : meters[i]*meter_decay; i+=1;
 );
 spl0=process_channel(left_state,abs(spl0)<input_ceiling ? spl0 : 0);
 spl1=process_channel(right_state,abs(spl1)<input_ceiling ? spl1 : 0);
 
-@gfx 768 583
+@gfx 672 672
 function color(rgb) (gfx_set(((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255,1););
 function box(x,y,w,h,rgb) (color(rgb);gfx_rect(ox+x*sc,oy+y*sc,w*sc,h*sc););
 function label(str,x,y,sz,rgb) local(w,h) (
@@ -180,21 +250,29 @@ function active_area(x,y) (
   x>=320 && x<=612 && y>=100 && y<=182 ? 3 :
   x>=320 && x<=612 && y>=194 && y<=278 ? 13 :
   x>=28 && x<620 && y>=324 && y<=355 ? 9+floor((x-28)/148) :
-  x>=28 && x<620 && y>=404 && y<=448 ? 5+floor((x-28)/148) : 0;
+  x>=28 && x<620 && y>=404 && y<=448 ? 5+floor((x-28)/148) :
+  x>=203 && x<437 && y>=455 && y<490 ? 16 :
+  x>=24 && x<624 && y>=490 && y<536 ? (x<224 ? 15 : x<424 ? 14 : 4) :
+  x>=28 && x<620 && y>=536 && y<564 ? 21+floor((x-28)/148) :
+  x>=28 && x<620 && y>=575 && y<618 ? 17+floor((x-28)/148) : 0;
 );
-function minimum(id) (id==2 ? -58 : (id==3 || id==13) ? 0 : id==4 ? -24 : -18;);
-function maximum(id) (id==2 ? -22 : (id==3 || id==13) ? 100 : id==4 ? 12 : 18;);
+function minimum(id) (id==2 ? -58 : id==15 ? -60 : (id==3 || id==13 || id==14) ? 0 : (id==4 || id>=17) ? -24 : -18;);
+function maximum(id) (id==2 ? -22 : id==15 ? 0 : id==13 ? 120 : (id==3 || id==14) ? 100 : id==4 ? 12 : id==18 ? 36 : id>=17 ? 24 : 18;);
+function track_x(id) (id==15 ? 30 : id==14 ? 230 : id==4 ? 430 : id>=17 ? 30+148*(id-17) : id>=5 && id<=8 ? 30+148*(id-5) : 330;);
+function track_w(id) (id==15 || id==14 || id==4 ? 176 : id>=17 || (id>=5 && id<=8) ? 132 : 273;);
 function adjust(id,val) (assign(id,max(minimum(id),min(maximum(id),val))););
-sc=max(.001,min(gfx_w/640,gfx_h/486)); ox=(gfx_w-640*sc)/2; oy=(gfx_h-486*sc)/2;
+sc=max(.001,min(gfx_w/640,gfx_h/640)); ox=(gfx_w-640*sc)/2; oy=(gfx_h-640*sc)/2;
 mx=(mouse_x-ox)/sc; my=(mouse_y-oy)/sc; hit=active_area(mx,my);
 pressed=mouse_cap&1; fine=(mouse_cap&8) ? .1 : 1;
 pressed && !was_pressed && hit ? (
   hit==1 ? (
     assign(1,mx>=507); j=0; loop(4,assign(9+j,0); j+=1;);
-  ) : hit>=9 && hit<=12 ? assign(hit,band_on(hit-9) ? 1 : 2) : (
+  ) : hit==16 ? assign(16,floor((mx-203)/78)) :
+  hit>=21 ? assign(hit,1-slider(hit)) :
+  hit>=9 && hit<=12 ? assign(hit,band_on(hit-9) ? 1 : 2) : (
     now=time_precise();
     last_hit==hit && now-last_time<.32 && abs(mx-start_x)<5 && abs(my-start_y)<5 ? (
-      assign(hit,hit==2 ? -40 : hit==3 ? 100 : 0); drag=0; last_hit=0;
+      assign(hit,hit==2 ? -40 : hit==3 ? 100 : hit==15 ? -24 : 0); drag=0; last_hit=0;
     ) : (drag=hit; start_val=slider(hit); last_hit=hit;);
     start_x=mx; start_y=my; last_time=now;
   );
@@ -202,16 +280,16 @@ pressed && !was_pressed && hit ? (
 pressed && drag ? (
   span=maximum(drag)-minimum(drag);
   drag==2 ? adjust(drag,start_val+(start_y-my)*span*fine/150) : (
-    track_left=drag>=5 && drag<=8 ? 30+148*(drag-5) : 330; track_width=drag>=5 && drag<=8 ? 132 : 273;
+    track_left=track_x(drag); track_width=track_w(drag);
     adjust(drag,fine<1 ? start_val+(mx-start_x)*span*fine/track_width :
                             minimum(drag)+(mx-track_left)*span/track_width);
   );
 );
 !pressed ? drag=0; was_pressed=pressed;
-mouse_wheel && ((hit>=2 && hit<=8) || hit==13) ? adjust(hit,slider(hit)+mouse_wheel/120*(hit==3 ? 1 : .5)*fine);
+mouse_wheel && ((hit>=2 && hit<=8) || (hit>=13 && hit<=20 && hit!=16)) ? adjust(hit,slider(hit)+mouse_wheel/120*(hit==3 ? 1 : .5)*fine);
 mouse_wheel=0;
 cream=0xf5f2e7; mint=0x70d6ce; amber=0xf0b765;
-color(0xffffff);gfx_blit(0,1,0,0,0,1280,972,ox,oy,640*sc,486*sc);
+color(0xffffff);gfx_blit(0,1,0,0,0,1280,1280,ox,oy,640*sc,640*sc);
 full=band_on(0)&&band_on(1)&&band_on(2)&&band_on(3);
 stretch=!band_on(0)&&!band_on(1)&&band_on(2)&&band_on(3);
 box(405,28,101,39,full ? mint : 0x27363f); label("All Bands",455,47,14,full ? 0x102831 : cream);
@@ -221,9 +299,10 @@ color(amber); gfx_arc(ox+162*sc,oy+197*sc,60*sc,135*$pi/180+$pi/2,angle+$pi/2,1)
 gfx_line(ox+(162+44*cos(angle))*sc,oy+(197+44*sin(angle))*sc,ox+(162+52*cos(angle))*sc,oy+(197+52*sin(angle))*sc,1);
 label(sprintf(#,"%0.1f",slider2),162,193,29,cream);label("dBFS",162,214,10,cream);
 j=0;loop(2,
-  y=152+94*j; fraction=j ? slider13/100 : slider3/100;
+  y=152+94*j; fraction=j ? slider13/120 : slider3/100;
   box(330,y-2,273*fraction,5,mint); box(326+273*fraction,y-8,8,17,cream);
-  sprintf(#reading,"%.0f %%",j ? slider13 : slider3);
+  j ? sprintf(#reading,"%.1f",slider13<=110 ? slider13/11 : 10+(slider13-110)/10) :
+      sprintf(#reading,"%.0f %%",slider3);
   label(#reading,565,y-29,19,cream); j+=1;
 );
 j=0; loop(4,
@@ -233,4 +312,24 @@ j=0; loop(4,
   box(x,357,132*fraction,6,j<2 ? mint : amber);
   offset=slider(5+j); label(sprintf(#,"%.1f",slider2+offset),x+66,419,17,ink);
   box(x+132*(offset+18)/36-3,430,6,11,ink); j+=1;
+);
+
+j=0; loop(3,
+  active=slider16==j;
+  box(203+78*j,458,76,28,active ? amber : 0x273b48);
+  label(j==0 ? "Pre" : j==1 ? "Parallel" : "Post",241+78*j,472,12,active ? 0x102831 : cream);
+  id=j==0 ? 15 : j==1 ? 14 : 4;
+  x=track_x(id); pos=track_w(id)*(slider(id)-minimum(id))/(maximum(id)-minimum(id));
+  box(x,519,pos,4,id==4 ? cream : amber); box(x+pos-3,514,6,14,cream);
+  label(sprintf(#reading,id==14 ? "%.0f %%" : "%.1f",slider(id)),x+148,502,15,cream);
+  j+=1;
+);
+j=0; loop(4,
+  x=30+148*j; on=slider(21+j)>=.5;
+  box(x,538,30,22,on ? amber : 0x454c49); label(on ? "ON" : "OFF",x+15,549,10,on ? 0x102831 : cream);
+  fraction=max(0,min(1,(20*log10(max(meter_floor,d_meter[j]))+72)/72));
+  box(x,566,132*fraction,6,amber);
+  offset=slider(17+j); label(sprintf(#,"%.1f",slider15+offset-d_sens[j]),x+66,591,16,on ? cream : 0xb2b9b4);
+  box(x+132*(offset+24)/(maximum(17+j)+24)-3,602,6,11,on ? amber : 0xb2b9b4);
+  j+=1;
 );

@@ -1,100 +1,139 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-function (event, funcs) {
-    var state = event.data;
-    if (event.type === "change" && state.draw) {
-        if (Number.isFinite(event.value)) {
-            state.values[event.symbol] = event.value;
-            if (!state.pending) { state.pending = true; requestAnimationFrame(state.draw); }
-        }
-        return;
-    }
-    if (event.type !== "start") return;
-    var canvas = event.icon.find("canvas")[0], c = canvas.getContext("2d");
-    var v = state.values = {mode:1, drive:0, mix:100, exciter:0};
-    var trims=["threshold_low","threshold_mid","threshold_presence","threshold_air"];
-    var switches=["enable_low","enable_mid","enable_presence","enable_air"];
-    switches.forEach(function(s){v[s]=-1;});
-    function enabled(i) {
-        return v[switches[i]]<-.5 ? i>=2 || v.mode<.5 : v[switches[i]]>=.5;
-    }
-    function write(s,value) { v[s]=value; funcs.set_port_value(s,value); }
-    trims.forEach(function(s){v[s]=0;});
-    event.ports.forEach(function (p) { v[p.symbol] = p.value; });
-    var cream = "#f5f2e7", mint = "#70d6ce", amber = "#f0b765";
-    function rect(x,y,w,h,color) { c.fillStyle=color; c.fillRect(x,y,w,h); }
-    function label(value,x,y,size,color) {
-        c.fillStyle=color; c.font=size+"px Arial"; c.textAlign="center"; c.fillText(value,x,y);
-    }
-    state.draw = function () {
-        state.pending=false; c.setTransform(2,0,0,2,0,0); c.clearRect(0,0,640,486);
-        ["All Bands","Upper Bands"].forEach(function (s,i) {
-            var active=switches.every(function(_,band){return enabled(band)===(i===0 || band>=2);});
-            rect(405+102*i,28,101,39,active?mint:"#27363f");
-            label(s,455+102*i,52,14,active?"#102831":cream);
-        });
-        var angle=(135+270*(18-v.drive)/36)*Math.PI/180;
-        c.strokeStyle=amber; c.lineWidth=5; c.beginPath(); c.arc(162,197,60,Math.PI*.75,angle); c.stroke();
-        c.beginPath(); c.lineWidth=3; c.moveTo(162+44*Math.cos(angle),197+44*Math.sin(angle));
-        c.lineTo(162+52*Math.cos(angle),197+52*Math.sin(angle)); c.stroke();
-        label((-40-v.drive).toFixed(1),162,201,29,cream); label("dBFS",162,218,10,cream);
-        [v.mix/100,v.exciter/100].forEach(function (n,i) {
-            var y=152+i*94; rect(330,y-2,273*n,5,mint); rect(326+273*n,y-8,8,17,cream);
-            label(Math.round(i ? v.exciter : v.mix)+" %",565,y-22,19,cream);
-        });
-        ["added_low","added_mid","added_presence","added_air"].forEach(function (s,i) {
-            var n=Math.max(0,Math.min(1,((v[s]===undefined?-72:v[s])+72)/72));
-            var left=30+148*i, offset=v[trims[i]], ink=enabled(i)?cream:"#b2b9b4";
-            rect(left,330,30,22,enabled(i)?mint:"#454c49");
-            label(enabled(i)?"ON":"OFF",left+15,345,10,enabled(i)?"#102831":cream);
-            event.icon.find('[data-key="'+switches[i]+'"]').attr("aria-pressed",String(enabled(i)));
-            rect(left,357,132*n,6,i<2?mint:amber);
-            label((-40-v.drive+offset).toFixed(1),left+66,426,17,ink);
-            rect(left+132*(18+offset)/36-3,430,6,11,ink);
-        });
-    };
-    state.draw();
-    event.icon.find(".overglint-control").each(function () {
-        var b=this, key=b.dataset.key;
-        var s=({Threshold:"drive",Mix:"mix",Exciter:"exciter"})[key];
-        var band=trims.indexOf(key), left=band>=0?30+148*band:330, width=band>=0?132:273;
-        if(band>=0)s=key;
-        var lo=band>=0?-18:s==="drive"?-18:0, hi=band>=0?18:s==="drive"?18:100;
-        var start,scale,x,y;
-        function set(n) {
-            v[s]=Math.max(lo,Math.min(hi,n)); funcs.set_port_value(s,v[s]); state.draw();
-        }
-        function slide(e) {
-            if (s==="drive") set(start+(e.clientY-y)*scale*(hi-lo)/(e.shiftKey?1500:150));
-            else if(e.shiftKey) set(start+(e.clientX-x)*scale*(hi-lo)/(10*width));
-            else set(lo+((e.clientX-canvas.getBoundingClientRect().left)*scale-left)*(hi-lo)/width);
-        }
-        if (!s) {
-            b.onclick=function(e){
-                e.stopPropagation();
-                var i=switches.indexOf(key);
-                if(i>=0) write(key,enabled(i)?0:1);
-                else {
-                    write("mode",key==="Upper Bands"?1:0);
-                    switches.forEach(function(port){if(v[port]!==-1)write(port,-1);});
-                }
-                state.draw();
-            };
-        }
-        b.onpointerdown=function(e) {
-            if(e.button!==0)return;
-            e.stopPropagation();
-            if(!s)return;
-            b.setPointerCapture(e.pointerId); start=v[s]; x=e.clientX; y=e.clientY;
-            scale=640/canvas.getBoundingClientRect().width;
-            if(s!=="drive" && !e.shiftKey)slide(e);
-        };
-        b.onmousedown=function(e){e.stopPropagation();};
-        b.onpointermove=function(e){if(s && b.hasPointerCapture(e.pointerId))slide(e);};
-        b.ondblclick=function(e){e.stopPropagation(); if(s)set(s==="mix"?100:0);};
-        b.addEventListener("wheel",function(e){
-            if(!s)return;
-            e.preventDefault();e.stopPropagation();
-            set(v[s]-Math.sign(e.deltaY)*(s==="drive"?-0.5:s==="mix"?1:0.5)*(e.shiftKey?0.1:1));
-        },{passive:false});
-    });
+function(event, funcs) {
+const data=event.data;
+if(event.type==='change' && data.receive){data.receive(event.symbol,event.value);return}
+if(event.type!=='start')return;
+const root=event.icon.find('.og-matrix')[0];
+if(!root)return;
+root.querySelector('#matrix').innerHTML='';
+root.querySelector('#rack').innerHTML='';
+
+const uid='og'+Math.random().toString(36).slice(2);
+const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
+const names=['Low','Mid','Presence','Air'],freq=['< 80 Hz','80 Hz – 3 kHz','> 3 kHz','> 9 kHz'];
+const defaults={route:1,active:true,u:-40,d:-24,mix:100,exciter:0,amount:0,output:0};
+for(let i=0;i<4;i++) Object.assign(defaults,{['u'+i]:0,['d'+i]:0,['U'+i]:i>1,['D'+i]:true});
+let v={...defaults};
+// Keep the LV2 port in percent. The last notch adds 10% to the old maximum.
+const dial=(k,n)=>k!=='exciter'?n:n<=110?n/11:10+(n-110)/10;
+const percent=(k,n)=>k!=='exciter'?n:n<=10?11*n:110+(n-10)*10;
+const control=(k,a,b,label)=>'<input type="range" min="'+a+'" max="'+b+'" step="'+(k==='exciter'?0.1:0.5)+'" data-k="'+k+'" aria-label="'+label+'"><output id="o'+k+'"></output>';
+function cell(c,i){
+ const name=c==='u'?'Upward Comp':'Dyno',tag=c.toUpperCase();
+ if(i<0)return '<div class="'+c+'"><div class="titles"><h2>'+name+'</h2><div><button data-all="'+tag+'">All</button><button data-none="'+tag+'">'+(c==='u'?'Upper':'None')+'</button></div></div><div class="ctl"><small title="Band offsets '+(c==='u'?'±18':'±24 (Mid −24 to +36)')+' dB">Master<br>dBFS</small>'+control(c,c==='u'?-58:-60,c==='u'?-22:0,name+' master threshold')+'</div></div>';
+ return '<div class="'+c+'"><div class="ctl"><button class="toggle" aria-label="'+names[i]+' '+name+'" data-on="'+tag+i+'"></button>'+control(c+i,c==="u"?-18:-24,c==="u"?18:i===1?36:24,names[i]+' '+name+' threshold offset')+'<div class="meter" title="'+name+' · '+names[i]+(c==='u'?' · −72 to 0 dBFS':' · Colour relative to band peak, −72 to 0 dB')+'"></div>'+'</div></div>';
+}
+for(let i=-1;i<4;i++)$('#matrix').insertAdjacentHTML('beforeend','<div class="lane '+(i<0?'master':'band')+'">'+cell('u',i)+'<div class="center">'+(i<0?'<nav aria-label="Dyno routing"><button>Pre</button><button>Parallel</button><button>Post</button></nav>':'<div><strong>'+names[i]+'</strong><span class="freq">'+freq[i]+'</span></div><div class="route"></div>')+'</div>'+cell('d',i)+'</div>');
+for(let [k,label,color] of [['mix','Mix','var(--u)'],['exciter','Exciter','#e7d3a3'],['amount','Dyno amount','var(--d)'],['output','Output','#e5ecee']]){
+ const knob='<div class="knob"><svg viewBox="0 0 72 72"><defs><linearGradient id="'+uid+k+'" x2="0" y2="1"><stop stop-color="#53606a"/><stop offset="1" stop-color="#1b2227"/></linearGradient></defs><g fill="none" stroke-width="4" stroke-linecap="round" transform="rotate(135 36 36)"><circle cx="36" cy="36" r="31" stroke="#101619" stroke-dasharray="146 200"/><circle class="arc" cx="36" cy="36" r="31" stroke="var(--c)"/></g><circle cx="36" cy="37" r="26" fill="#121619"/><circle cx="36" cy="35" r="24" fill="url(#'+uid+k+')" stroke="#68727b"/><path class="needle" d="M36 15v11" stroke="var(--c)" stroke-width="3" stroke-linecap="round"/></svg>';
+ $('#rack').insertAdjacentHTML('beforeend','<div class="dial" style="--c:'+color+'">'+knob+control(k,k==='output'?-24:0,k==='output'?12:k==='exciter'?11:100,label).split('<output')[0]+'</div><div><label>'+label+'</label><output id="o'+k+'"></output></div></div>');
+}
+function diagram(i){
+ let u=v.active&&v['U'+i]&&v.mix>0,d=v.active&&v['D'+i]&&v.amount>0;
+ const node=(t,x,y)=>'<rect x="'+(x-42)+'" y="'+(y-8.5)+'" width="84" height="17" rx="4" fill="var(--'+t+')"/><text x="'+x+'" y="'+(y+3.5)+'" font-size="10" font-weight="600" fill="#14222a">'+(t==='u'?'Upward Comp':'Dyno')+'</text>';
+ let lines='M3 20H197',nodes='',title='';
+ if(u&&d&&v.route===1){lines='M3 20H41V10H159V20H197 M41 20V30H159V20';nodes=node('u',100,10)+node('d',100,30);title='Upward Comp and Dyno in parallel'}
+ else if(u&&d){nodes=node(v.route?'u':'d',54,20)+node(v.route?'d':'u',146,20);title=v.route?'Upward Comp then Dyno':'Dyno then Upward Comp'}
+ else if(u||d){nodes=node(u?'u':'d',100,20);title=u?'Upward Comp only':'Dyno only'}
+ else{nodes='<rect x="75" y="10" width="50" height="20" fill="#131b20"/><text x="100" y="24" fill="#97a6ae" font-size="11">Bypass</text>';title='No band processing'}
+ return '<svg viewBox="0 0 200 40" text-anchor="middle" role="img" aria-label="'+title+'"><path stroke="#84969f" stroke-width="1.5" fill="none" d="'+lines+'"/><circle cx="4" cy="20" r="3" fill="#84969f"/><path fill="#a2b0b6" d="M193 16l7 4-7 4z"/>'+nodes+'</svg>';
+}
+function draw(){
+ $('#panel').classList.toggle('bypass',!v.active);$('#power').setAttribute('aria-pressed',v.active);$('.power-label').textContent=v.active?'Active':'Bypass';
+ all('nav button').forEach((b,i)=>{b.classList.toggle('selected',v.route===i);b.setAttribute('aria-pressed',v.route===i)});
+ let shared=names.some((_,i)=>v['U'+i]&&v['D'+i]);
+ $('#hint').textContent=!v.active?'Bypassed · Dry signal only':!v.amount?'Dyno is silent. Raise Dyno amount to hear it.':!v.mix?'Mix is zero. Only Dyno can add colour.':!shared?'No shared bands. Routing changes affect bands with both processors enabled.':['Dyno shapes the band before Upward Comp detects and lifts it.','Upward Comp and Dyno each receive the original band.','Dyno receives the original band plus the mixed Upward Comp signal.'][v.route];
+ all('[data-on]').forEach(b=>{let on=v[b.dataset.on];b.textContent=on?'On':'Off';b.setAttribute('aria-pressed',on);b.parentElement.classList.toggle('off',!on)});
+ all('[data-all],[data-none]').forEach(b=>{let c=b.dataset.all||b.dataset.none;b.classList.toggle('selected',names.every((_,i)=>v[c+i]===!!(b.dataset.all||c==='U'&&i>1)))});
+ all('input').forEach(b=>{
+ const k=b.dataset.k,n=dial(k,v[k]),f=(n-b.min)/(b.max-b.min),knob=b.closest('.knob'),offset=/^[ud][0-3]$/.test(k);
+ b.value=n;b.style.setProperty('--pct',f*100+'%');
+ const calibration=/^d[0-3]$/.test(k)?[6,0,18,30][+k[1]]:0;
+ let val=n+(offset?v[k[0]]:0)-calibration;
+ let txt=k==='exciter'?val.toFixed(1)+' / 11':val.toFixed(knob&&k!=='output'&&Number.isInteger(val)?0:1)+(knob?(k==='output'?' dB':'%'):'');
+ $('#o'+k).textContent=txt.replace('-','−');
+ b.title=k==='exciter'?txt+' ('+v[k].toFixed(1)+'%)':txt+(knob?'':' dBFS')+(offset?'  ('+(n>0?'+':'')+n+' dB offset, +'+calibration+' dB sensitivity)':'');b.setAttribute('aria-valuetext',b.title);
+ if(knob){knob.querySelector('.arc').setAttribute('stroke-dasharray',146*f+' 200');knob.querySelector('.needle').setAttribute('transform','rotate('+(270*f-135)+' 36 36)')}
+ });
+ paintMeters();
+ all('.route').forEach((e,i)=>e.innerHTML=diagram(i));
+}
+all('nav button').forEach((b,i)=>b.onclick=()=>{v.route=i;commit()});
+all('[data-on]').forEach(b=>b.onclick=()=>{let k=b.dataset.on;v[k]=!v[k];commit()});
+all('[data-all],[data-none]').forEach(b=>b.onclick=()=>{
+ if((b.dataset.all||b.dataset.none)==='U'){
+  raw.mode=b.dataset.all?0:1;
+  funcs.set_port_value('mode',raw.mode);
+  for(const name of names){
+   const port='enable_'+name.toLowerCase();
+   if(raw[port]!==-1){raw[port]=-1;funcs.set_port_value(port,-1)}
+  }
+  refresh();
+ }else{
+  names.forEach((_,i)=>v['D'+i]=!!b.dataset.all);commit();
+ }
+});
+all('input').forEach(b=>{
+ const k=b.dataset.k;
+ b.oninput=()=>{v[k]=percent(k,+b.value);commit()};
+ b.ondblclick=()=>{v[k]=defaults[k];commit()};
+ b.onpointerdown=e=>{
+ e.preventDefault();b.focus({preventScroll:true});b.setPointerCapture(e.pointerId);let start=dial(k,v[k]),y=e.clientY;
+ if(!b.closest('.knob')){
+   let r=b.getBoundingClientRect();
+   const slide=m=>{b.value=+b.min+(m.clientX-r.left)/r.width*(b.max-b.min);b.oninput()};
+   slide(e); b.onpointermove=m=>{if(b.hasPointerCapture(m.pointerId))slide(m)};return;
+ }
+ b.onpointermove=m=>{if(!b.hasPointerCapture(m.pointerId))return;b.value=start+(y-m.clientY)*(b.max-b.min)/(m.shiftKey?1200:140);b.oninput()};
+ };
+});
+
+const raw={}, map={u:'drive',d:'dyno_master',route:'dyno_route',amount:'dyno_amount',mix:'mix',exciter:'exciter',output:'output'};
+const meters=all('.meter');
+names.forEach((name,i)=>{
+ const n=name.toLowerCase();
+ map['U'+i]='enable_'+n;map['D'+i]='dyno_on_'+n;
+ map['u'+i]='threshold_'+n;map['d'+i]='dyno_'+n;
+});
+function paintMeters(){
+ meters.forEach((m,i)=>{
+  const dyno=i%2===1, band=i>>1;
+  const db=raw[(dyno?'dyno_delta_':'added_')+names[band].toLowerCase()]??-72;
+  const enabled=dyno?v['D'+band]&&v.amount:v['U'+band]&&v.mix;
+  m.style.setProperty('--level',(v.active&&enabled?Math.max(0,Math.min(100,(db+72)*100/72)):0)+'%');
+ });
+}
+function read(){
+ v.active=!raw[':bypass'];
+ for(const [k,sym] of Object.entries(map)){
+  const value=raw[sym];
+  if(k[0]==='U')v[k]=value==null||value<-.5?(raw.mode<.5||Number(k[1])>=2):value>=.5;
+  else if(value!=null)v[k]=k==='u'?-40-value:k[0]==='D'?value>=.5:value;
+ }
+}
+let previous;
+function refresh(){read();previous={...v};draw()}
+function commit(){
+ const updates=[];
+ for(const [k,sym] of Object.entries(map)){
+  if(previous[k]===v[k])continue;
+  const val=k==='u'?-40-v[k]:Number(v[k]);
+  raw[sym]=val;updates.push([sym,val]);
+ }
+ refresh();
+ updates.forEach(([sym,val])=>funcs.set_port_value(sym,val));
+}
+all('button:not(#power),input').forEach(b=>{
+ for(const type of ['mousedown','touchstart','pointerdown','click'])b.addEventListener(type,e=>e.stopPropagation());
+});
+let queued=false;
+data.receive=(sym,val)=>{
+ if(!Number.isFinite(val))return;
+ raw[sym]=val;
+ if(sym.startsWith('added_')||sym.startsWith('dyno_delta_')){
+  if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;paintMeters()})}
+ }else refresh();
+};
+event.ports.forEach(p=>raw[p.symbol]=p.value);
+refresh();
 }

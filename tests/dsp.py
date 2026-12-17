@@ -30,7 +30,7 @@ plugin.lv2_descriptor.restype = C.POINTER(Descriptor)
 descriptor = plugin.lv2_descriptor(0)
 
 
-def render(samples, rate, controls=None, block=257):
+def render(samples, rate, controls=None, block=257, meters=None):
     api = descriptor.contents
     instance = api.new(descriptor, rate, b"", None)
     if not instance:
@@ -39,6 +39,10 @@ def render(samples, rate, controls=None, block=257):
         ports = {port: Float(value) for port, value in (controls or {}).items()}
         for port, value in ports.items():
             api.connect(instance, port, C.byref(value))
+        if meters is not None:
+            for i in range(33,37):
+                ports[i] = Float(-72)
+                api.connect(instance, i, C.byref(ports[i]))
         api.activate(instance)
         arrays = [(Float * len(samples))() for _ in range(4)]
         arrays[0][:] = samples
@@ -46,6 +50,8 @@ def render(samples, rate, controls=None, block=257):
             for port, buf in enumerate(arrays):
                 api.connect(instance, port, C.byref(buf, start * C.sizeof(Float)))
             api.run(instance, min(block, len(samples)-start))
+        if meters is not None:
+            meters[:] = [ports[i].value for i in range(33,37)]
         return list(arrays[2]), list(arrays[3])
     finally:
         api.free(instance)
@@ -91,6 +97,94 @@ class DSPTests(unittest.TestCase):
         dry, _ = render(signal, 48000)
         old, _ = render(signal, 48000, {20: 100})
         self.assertGreater(magnitude([a-b for a,b in zip(old,dry)], 10000, 48000), .0001)
+
+    def test_dyno_meters(self):
+        for route in range(3):
+            for band, freq in enumerate((40,750,4400,11000)):
+                signal = tone(freq,48000)
+                settings = {29+j:int(j==band) for j in range(4)}
+                settings.update({4:0,22:80,23:-24,24:route})
+                meters = []
+                wet = render(signal,48000,settings,meters=meters)
+                self.assertEqual(wet,render(signal,48000,settings))
+                self.assertTrue(-72 < meters[band] < 0)
+                self.assertEqual([x for i,x in enumerate(meters) if i!=band],[-72]*3)
+                lower = []
+                render(signal,48000,{**settings,7:-6},meters=lower)
+                self.assertEqual(meters,lower)  # Relative to band, independent of trim
+                render(signal,48000,{**settings,22:0},meters=lower)
+                self.assertEqual(lower,[-72]*4)
+
+    def test_dyno_thresholds(self):
+        for i, freq in enumerate((40, 750, 4400, 11000)):
+            signal = tone(freq,48000)
+            off = {29+j:0 for j in range(4)}
+            dry = render(signal,48000,{6:0})
+            self.assertEqual(dry,render(signal,48000,{6:0,22:80,**off}))
+            knobs = {**off,29+i:1,6:0,22:80,23:-18}
+            wet,right = render(signal,48000,knobs)
+            self.assertEqual(max(map(abs,right)),0)
+            self.assertGreater(max(abs(a-b) for a,b in zip(wet,dry[0])),.003)
+            self.assertEqual(wet,render(signal,48000,{**knobs,23:-24,25+i:6})[0])
+            self.assertEqual(wet,render(signal,48000,{**knobs,25+(i+1)%4:12})[0])
+            clean = render(signal,48000,{**knobs,23:0,25+i:24})[0]
+            rms = lambda y: sum((a-b)**2 for a,b in zip(y[-4800:],dry[0][-4800:]))
+            self.assertLess(rms(clean),.1*rms(wet))
+
+    def test_extra_mid_range(self):
+        x = tone(500,48000)
+        options = {6:0,22:100,23:-24,29:0,31:0,32:0}
+        def third(offset):
+            return magnitude(render(x,48000,{**options,26:offset})[0],1500,48000)
+        self.assertTrue(third(24)>third(30)>third(36)>0)
+        self.assertEqual(third(36),third(37))
+
+    def test_gain_compensation(self):
+        signal = tone(500,48000)
+        for peak in (.05,.2,.6):
+            x = [v*peak/.2 for v in signal]
+            previous = 0
+            for master in (0,-12,-24,-42,-60):
+                y,_ = render(x,48000,{6:0,22:80,23:master,29:0,31:0,32:0})
+                self.assertLess(abs(20*math.log10(magnitude(y,500,48000)/peak)),.03)
+                harmonic = magnitude(y,1500,48000)
+                self.assertGreater(harmonic,previous)
+                previous = harmonic
+
+    def test_exciter_extension(self):
+        x = tone(5000,48000)
+        dry,_ = render(x,48000)
+        full,_ = render(x,48000,{21:110})
+        extra,_ = render(x,48000,{21:120})
+        self.assertLess(max(abs((a-d)-1.1*(b-d)) for a,b,d in zip(extra,full,dry)),1e-6)
+
+    def test_high_band_alias_and_burst(self):
+        # The 33 kHz third harmonic of 11 kHz folds to 15 kHz without filtering.
+        for rate in (44100,48000,96000):
+            x = tone(11000,rate)
+            y,_ = render(x,rate,{6:0,22:100,23:-60,29:0,30:0,31:0})
+            self.assertLess(max(map(abs,y)),.35)
+            if rate<=48000:
+                self.assertLess(magnitude(y,rate-33000,rate),.001)
+            else:
+                self.assertGreater(magnitude(y,33000,rate),.01)
+
+    def test_dyno_routing(self):
+        signal = tone(750,48000)
+        paths = []
+        for route in range(3):
+            knobs = {4:0,22:75,23:-15,24:route,21:45}
+            out, right = render(signal,48000,knobs)
+            self.assertEqual(out,render(signal,48000,knobs,31)[0])
+            self.assertEqual(max(map(abs,right)),0)
+            for other in paths:
+                self.assertGreater(max(abs(a-b) for a,b in zip(out,other)),1e-5)
+            paths.append(out)
+            self.assertEqual(render(signal,48000,{**knobs,22:0}),
+                             render(signal,48000,{4:0,21:45}))
+            for master in (-60,0):
+                extreme = render(signal,48000,{**knobs,23:master,22:100})[0]
+                self.assertTrue(all(math.isfinite(x) for x in extreme))
 
     def test_invalid_sample_recovers(self):
         valid = tone(5000, 48000)

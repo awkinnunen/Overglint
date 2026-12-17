@@ -9,4 +9,8 @@
 <urn:plugarikehitys:a-stretch#editor> ui:portNotification [ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_low" ; ui:protocol ui:floatProtocol ],
 [ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_mid" ; ui:protocol ui:floatProtocol ],
 [ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_presence" ; ui:protocol ui:floatProtocol ],
-[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_air" ; ui:protocol ui:floatProtocol ] .
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "added_air" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "dyno_delta_low" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "dyno_delta_mid" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "dyno_delta_presence" ; ui:protocol ui:floatProtocol ],
+[ ui:plugin <urn:plugarikehitys:a-stretch> ; lv2:symbol "dyno_delta_air" ; ui:protocol ui:floatProtocol ] .

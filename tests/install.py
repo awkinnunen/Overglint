@@ -50,7 +50,7 @@ def install(base, package, fmt, directory):
     for f in ("COPYING", "THIRD-PARTY-NOTICES.txt"):
         if (unpack/f).read_bytes() != (ROOT/f).read_bytes():
             raise ValueError(f"{package}: {f} mismatch")
-    if (unpack/"corresponding-source.zip").read_bytes() != (OUT/"Overglint-1.1.1-source.zip").read_bytes():
+    if (unpack/"corresponding-source.zip").read_bytes() != (OUT/"Overglint-1.2.0-source.zip").read_bytes():
         raise ValueError("Wrong source archive")
     if sys.platform == "darwin":
         # ditto preserves executable permissions and the bundle signature.
@@ -92,7 +92,7 @@ def check():
         for fmt in (["VST3", "AU"] if sys.platform == "darwin" else ["VST3"]):
             if fmt == "AU":
                 directory = Path("/Library/Audio/Plug-Ins/Components")
-            package = manifest[f"Overglint-1.1.1-{SYSTEM}-{fmt}.zip"]
+            package = manifest[f"Overglint-1.2.0-{SYSTEM}-{fmt}.zip"]
             bundle = install(base, package, fmt, directory)
             if sys.platform == "win32":
                 # Pedalboard on Windows scans the module inside the VST3 bundle.

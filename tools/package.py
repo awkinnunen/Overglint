@@ -8,7 +8,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "downloads"
-PREFIX = "Overglint-1.0.0"
+PREFIX = "Overglint-1.2.0"
 COMMON = {"COPYING": ROOT / "COPYING", "THIRD-PARTY-NOTICES.txt": ROOT / "THIRD-PARTY-NOTICES.txt"}
 
 
@@ -33,40 +33,8 @@ def bundle(folder):
     return {f.relative_to(folder.parent).as_posix(): f for f in folder.rglob("*") if f.is_file()}
 
 
-def source_package():
-    inventory = ("COPYING", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".github/workflows", "README.md", "Makefile",
-                 "overglint.c", "desktop", "dpf", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
-    files = {}
-    for entry in inventory:
-        path = ROOT / entry
-        for f in (path.rglob("*") if path.is_dir() else [path]):
-            if f.is_file() and "__pycache__" not in f.parts:
-                files["Overglint/" + f.relative_to(ROOT).as_posix()] = f
+def package_jsfx():
     OUT.mkdir(exist_ok=True)
-    return archive("source.zip", files)
-
-
-def package(zig):
-    metadata = {**COMMON, "README.md": ROOT / "README.md", "corresponding-source.zip": source_package()}
-    if zig is None:
-        for fmt, suffix in (("AU", "component"), ("VST3", "vst3")):
-            folder = ROOT / "build/macos" / f"Overglint.{suffix}"
-            if not (folder / "Contents/MacOS/Overglint").is_file():
-                raise FileNotFoundError(folder)
-            archive(f"macOS-{fmt}.zip", {**bundle(folder), **metadata})
-        return
-
-    native = {"Linux-x86_64-LV2.tar.gz": "build/linux/Overglint.lv2",
-              "Linux-x86_64-VST3.tar.gz": "build/desktop/bin/Overglint.vst3",
-              "Dwarf-LV2.tar.gz": "build/dwarf/Overglint.lv2"}
-    for name, folder in native.items():
-        archive(name, {**bundle(ROOT / folder), **metadata})
-
-    runtimes = {"Zig.txt": "LICENSE", "mingw-w64.txt": "lib/libc/mingw/COPYING",
-                "libc++.txt": "lib/libcxx/LICENSE.TXT", "libc++abi.txt": "lib/libcxxabi/LICENSE.TXT",
-                "libunwind.txt": "lib/libunwind/LICENSE.TXT"}
-    notices = {"licenses/" + n: zig / p for n,p in runtimes.items()}
-    archive("Windows-x64-VST3.zip", {**metadata, **notices, **bundle(ROOT / "build/windows/Overglint.vst3")})
     archive("JSFX.zip", {**COMMON, "README.md": ROOT / "README.md",
                          "Overglint/Overglint.jsfx": ROOT / "jsfx/Overglint.jsfx",
                          "Overglint/panel.png": ROOT / "jsfx/panel.png",
@@ -77,11 +45,12 @@ def package_lv2():
     """Only distribute the two native LV2 bundles and their build inputs."""
     files = {}
     for entry in ("COPYING", "THIRD-PARTY-NOTICES.txt", "README.md", "Makefile", "overglint.c",
-                  "include", "metadata", "modgui", "ui", "docs", "tests/dsp.py",
+                  "include", "metadata", "modgui", "ui", "docs", "mod-plugin-builder", "tests/dsp.py",
+                  "tests/mod_panel.py", "jsfx",
                   "tests/lv2_compare.c", "tools/package.py"):
         path = ROOT / entry
         for f in (path.rglob("*") if path.is_dir() else [path]):
-            if f.is_file() and "__pycache__" not in f.parts:
+            if f.is_file() and "__pycache__" not in f.parts and f.name != "overglint-panel.html":
                 files["Overglint/" + f.relative_to(ROOT).as_posix()] = f
     OUT.mkdir(exist_ok=True)
     source = archive("LV2-source.zip", files)
@@ -90,7 +59,15 @@ def package_lv2():
         path = ROOT / "build" / folder / "Overglint.lv2"
         if not (path / "overglint.so").is_file() or (path / "editor.so").exists() != (folder == "linux"):
             raise ValueError(f"Unexpected LV2 bundle in {path}")
-        archive(f"{target}-LV2.tar.gz", {**bundle(path), **metadata})
+        contents = bundle(path)
+        if folder == "dwarf":
+            # The MOD SDK expects a single top-level LV2 bundle.
+            if "Overglint.lv2/modgui/panel.png" in contents:
+                raise ValueError("Build the Dwarf bundle in a clean directory without desktop artwork")
+            contents.update({"Overglint.lv2/" + name: f for name, f in COMMON.items()})
+        else:
+            contents.update(metadata)
+        archive(f"{target}-LV2.tar.gz", contents)
 
 
 def checksums():
@@ -101,14 +78,13 @@ def checksums():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    target = parser.add_mutually_exclusive_group(required=True)
-    target.add_argument("--zig-root", type=Path, help="Zig distribution used for Windows")
-    target.add_argument("--lv2", action="store_true", help="Package Linux and MOD LV2 only")
-    target.add_argument("--macos", action="store_true", help="Package only the macOS bundles and source")
+    parser.add_argument("--lv2", action="store_true", help="Package Linux and MOD LV2")
+    parser.add_argument("--jsfx", action="store_true", help="Package REAPER JSFX")
     args = parser.parse_args()
+    if not (args.lv2 or args.jsfx):
+        parser.error("Choose --lv2, --jsfx or both. Use tools/desktop.py for VST3 and AU.")
     if args.lv2:
-        PREFIX = "Overglint-1.1.1"
         package_lv2()
-    else:
-        package(None if args.macos else args.zig_root.resolve())
+    if args.jsfx:
+        package_jsfx()
     checksums()

@@ -19,4 +19,15 @@
         [ lv2:symbol "enable_presence" ; pset:value -1 ],
         [ lv2:symbol "enable_air" ; pset:value -1 ],
         [ lv2:symbol "h2_amount" ; pset:value 0 ],
-        [ lv2:symbol "exciter" ; pset:value 0 ] .
+        [ lv2:symbol "exciter" ; pset:value 0 ],
+        [ lv2:symbol "dyno_amount" ; pset:value 0 ],
+        [ lv2:symbol "dyno_master" ; pset:value -24 ],
+        [ lv2:symbol "dyno_route" ; pset:value 1 ],
+        [ lv2:symbol "dyno_low" ; pset:value 0 ],
+        [ lv2:symbol "dyno_mid" ; pset:value 0 ],
+        [ lv2:symbol "dyno_presence" ; pset:value 0 ],
+        [ lv2:symbol "dyno_air" ; pset:value 0 ],
+        [ lv2:symbol "dyno_on_low" ; pset:value 1 ],
+        [ lv2:symbol "dyno_on_mid" ; pset:value 1 ],
+        [ lv2:symbol "dyno_on_presence" ; pset:value 1 ],
+        [ lv2:symbol "dyno_on_air" ; pset:value 1 ] .

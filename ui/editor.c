@@ -1,19 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <stdbool.h>
 #include "ui.h"
+#include "panel.h"
 #include "cairo_api.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { WIDTH=640, HEIGHT=486, DEFAULT_WIDTH=768, DEFAULT_HEIGHT=583 };
+enum { WIDTH=640, HEIGHT=640, DEFAULT_WIDTH=672, DEFAULT_HEIGHT=672 };
 static const double pi=3.141592653589793;
 static const unsigned orange=0xf0b765, light=0xf5f2e7, muted=0xb2b9b4, mint=0x70d6ce;
-enum { MIX_CONTROL = 2, EXCITER_CONTROL = 17, CONTROL_COUNT = 18 };
-static const float minimum[CONTROL_COUNT] = {0,-18,0,-24,0,0,0,0,-18,-18,-18,-18,-1,-1,-1,-1,0,0};
-static const float maximum[CONTROL_COUNT] = {1,18,100,12,0,0,0,0,18,18,18,18,1,1,1,1,100,100};
-static const float defaults[CONTROL_COUNT] = {1,0,100,0,[12]=-1,-1,-1,-1};
+enum { MIX_CONTROL = 2, EXCITER_CONTROL = 17, CONTROL_COUNT = OG_CONTROLS };
+static const float minimum[CONTROL_COUNT] = {0,-18,0,-24,0,0,0,0,-18,-18,-18,-18,-1,-1,-1,-1,0,0, 0,-60,0,-24,-24,-24,-24,0,0,0,0,-72,-72,-72,-72};
+static const float maximum[CONTROL_COUNT] = {1,18,100,12,0,0,0,0,18,18,18,18,1,1,1,1,100,120, 100,0,2,24,36,24,24,1,1,1,1,0,0,0,0};
+static const float defaults[CONTROL_COUNT] = {1,0,100,0,[12]=-1,-1,-1,-1,[OG_MASTER]=-24,1,[OG_SWITCH]=1,1,1,1,-72,-72,-72,-72};
 typedef struct {
     Display *display;
     Window window,parent;
@@ -82,7 +83,7 @@ static void draw(Editor *e){
         double x=330+273*(e->v[i]-minimum[i])/(maximum[i]-minimum[i]);
         box(c,330,y-2,x-330,5,mint);
         box(c,x-4,y-8,8,17,light);
-        snprintf(buf,sizeof buf,"%.0f %%",e->v[i]);
+        snprintf(buf,sizeof buf,row ? "%.1f" : "%.0f %%",row ? (e->v[i]<=110 ? e->v[i]/11 : 10+(e->v[i]-110)/10) : e->v[i]);
         text(c,buf,565,y-22,19,light,0);
     }
     for(int i=0;i<4;i++){
@@ -96,6 +97,29 @@ static void draw(Editor *e){
         text(c,active?"ON":"OFF",x+15,345,10,active?0x102831:light,1);
         text(c,buf,x+66,426,17,ink,1);
         box(c,x+132*(18+e->v[8+i])/36-3,430,6,11,ink);
+    }
+    const char *routes[]={"Pre","Parallel","Post"};
+    for (int j=0; j<3; ++j) {
+        bool on = round(e->v[OG_ROUTE])==j;
+        box(c,203+78*j,458,76,28,on ? orange : 0x273b48);
+        text(c,routes[j],241+78*j,476,13,on ? 0x102831 : light,1);
+        int i = og_global[j];
+        double x = og_left(i), pos = og_width(i)*(e->v[i]-minimum[i])/(maximum[i]-minimum[i]);
+        box(c,x,519,pos,4,i==OG_OUTPUT ? light : orange);
+        box(c,x+pos-3,514,6,14,light);
+        snprintf(buf,sizeof buf,i==OG_AMOUNT ? "%.0f %%" : "%.1f",e->v[i]);
+        text(c,buf,x+148,507,15,light,1);
+    }
+    for (int b=0; b<4; ++b) {
+        double x = 30+148*b;
+        int i = OG_OFFSET+b;
+        bool on = e->v[OG_SWITCH+b]>=.5f;
+        box(c,x,538,30,22,on ? orange : 0x454c49);
+        text(c,on ? "ON" : "OFF",x+15,553,10,on ? 0x102831 : light,1);
+        box(c,x,566,132*clamp((e->v[OG_COLOUR+b]+72)/72,0,1),6,orange);
+        snprintf(buf,sizeof buf,"%.1f",e->v[OG_MASTER]+e->v[i]-og_sensitivity[b]);
+        text(c,buf,x+66,596,16,on ? light : muted,1);
+        box(c,x+132*(e->v[i]-minimum[i])/(maximum[i]-minimum[i])-3,602,6,11,on ? orange : muted);
     }
     cairo_destroy(c);cairo_surface_flush(e->surface);e->dirty=0;
 }
@@ -111,10 +135,8 @@ static int hit(int x,int y){
     if(x>=320&&x<=612&&y>=194&&y<=278)return EXCITER_CONTROL;
     if(y>=324 && y<=355 && x>=28 && x<620)return 12+(x-28)/148;
     if(y>=404 && y<=448 && x>=28 && x<620)return 8+(x-28)/148;
-    return -1;
+    return og_hit(x,y);
 }
-static double left(int i){return i>=8 && i<=11?30+148*(i-8):330;}
-static double width(int i){return i>=8 && i<=11?132:273;}
 static void set(Editor *e,int i,double value){
     float v=(float)clamp(value,minimum[i],maximum[i]);e->v[i]=v;e->dirty=1;
     e->write(e->host,4+i,sizeof v,0,&v);
@@ -127,12 +149,16 @@ static void button(Editor *e,XButtonEvent b){
     b.y=logical_pixel(b.y,e->offset_y,e->scale);
     int i=hit(b.x,b.y);if(i<0)return;
     if(b.button==4||b.button==5){
-        if(!i || (i>=12 && i<16))return;
-        double step=i==2?1:.5;
+        if(!i || (i>=12 && i<16) || i==OG_ROUTE || og_dyn_switch(i))return;
+        double step=(i==2||i==EXCITER_CONTROL||i==OG_AMOUNT)?1:.5;
         if(b.state&ShiftMask)step*=.1;
         touch(e,i,true);set(e,i,e->v[i]+step*(b.button==4?1:-1)*(i==1?-1:1));touch(e,i,false);
     }else if(b.button==1){
         touch(e,i,true);
+        if(i==OG_ROUTE || og_dyn_switch(i)){
+            set(e,i,i==OG_ROUTE ? (b.x-203)/78 : e->v[i]<.5f);
+            touch(e,i,false);return;
+        }
         if(i>=12 && i<16){
             set(e,i,!enabled(e,i-12));touch(e,i,false);return;
         }
@@ -147,7 +173,7 @@ static void button(Editor *e,XButtonEvent b){
         e->last_click=b.time;e->last_control=i;e->last_x=b.x;e->last_y=b.y;
         if(reset){set(e,i,defaults[i]);touch(e,i,false);e->last_control=-1;return;}
         e->drag=i;e->initial=e->v[i];
-        if(i>1 && !(b.state&ShiftMask))set(e,i,minimum[i]+(b.x-left(i))*(maximum[i]-minimum[i])/width(i));
+        if(i>1 && !(b.state&ShiftMask))set(e,i,minimum[i]+(b.x-og_left(i))*(maximum[i]-minimum[i])/og_width(i));
     }
 }
 static int idle(LV2UI_Handle h){
@@ -170,8 +196,8 @@ static int idle(LV2UI_Handle h){
             int y=logical_pixel(ev.xmotion.y,e->offset_y,e->scale);
             double range=maximum[i]-minimum[i];
             if(i==1)set(e,i,e->initial+(y-e->last_y)*range/(ev.xmotion.state&ShiftMask?1500:150));
-            else if(ev.xmotion.state&ShiftMask)set(e,i,e->initial+(x-e->last_x)*range/(10*width(i)));
-            else set(e,i,minimum[i]+(x-left(i))*range/width(i));
+            else if(ev.xmotion.state&ShiftMask)set(e,i,e->initial+(x-e->last_x)*range/(10*og_width(i)));
+            else set(e,i,minimum[i]+(x-og_left(i))*range/og_width(i));
         }
         if(ev.type==ButtonRelease && ev.xbutton.button==1 && e->drag>=0){
             touch(e,e->drag,false);e->drag=-1;

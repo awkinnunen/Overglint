@@ -11,10 +11,10 @@
     doap:maintainer [ <http://xmlns.com/foaf/0.1/name> "awkinnunen" ; <http://xmlns.com/foaf/0.1/homepage> <https://github.com/awkinnunen/Overglint> ] ;
     doap:name "Overglint" ;
     doap:license <https://spdx.org/licenses/GPL-3.0-or-later.html> ;
-    rdfs:comment """A four-band parallel audio enhancer with a harmonic exciter.
+    rdfs:comment """A four-band parallel audio enhancer with a harmonic exciter and independent Dyno saturation.
 
-Overglint adds its own dynamically processed bands to the dry signal. Upper Bands mixes the two high bands into the dry signal to bring out breath and vocal detail. All Bands uses all four bands. Each band has its own switch and threshold.""" ;
-    lv2:minorVersion 2 ; lv2:microVersion 4 ; lv2:port
+Overglint adds its own dynamically processed bands to the dry signal. Upper Bands mixes the two high bands into the dry signal to bring out breath and vocal detail. All Bands uses all four bands. Each band has its own switch and threshold. Dyno adds an independent saturation return with Pre, Parallel and Post routing. Raise Dyno Amount to hear it. Mix affects Upward Comp and Exciter.""" ;
+    lv2:minorVersion 4 ; lv2:microVersion 0 ; lv2:port
 [ a lv2:InputPort, lv2:AudioPort ; lv2:index 0 ; lv2:symbol "in_l" ; lv2:name "Left In" ],
 [ a lv2:InputPort, lv2:AudioPort ; lv2:index 1 ; lv2:symbol "in_r" ; lv2:name "Right In" ],
 [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "out_l" ; lv2:name "Left Out" ],
@@ -36,4 +36,19 @@ Overglint adds its own dynamically processed bands to the dry signal. Upper Band
 [ a lv2:InputPort, lv2:ControlPort ; lv2:index 18 ; lv2:symbol "enable_presence" ; lv2:name "Presence enable" ; lv2:minimum -1 ; lv2:maximum 1 ; lv2:default -1 ; lv2:portProperty lv2:integer, lv2:enumeration ; lv2:scalePoint [ rdfs:label "Follow mode" ; rdf:value -1 ], [ rdfs:label "Off" ; rdf:value 0 ], [ rdfs:label "On" ; rdf:value 1 ] ],
 [ a lv2:InputPort, lv2:ControlPort ; lv2:index 19 ; lv2:symbol "enable_air" ; lv2:name "Air enable" ; lv2:minimum -1 ; lv2:maximum 1 ; lv2:default -1 ; lv2:portProperty lv2:integer, lv2:enumeration ; lv2:scalePoint [ rdfs:label "Follow mode" ; rdf:value -1 ], [ rdfs:label "Off" ; rdf:value 0 ], [ rdfs:label "On" ; rdf:value 1 ] ],
 [ a lv2:InputPort, lv2:ControlPort ; lv2:index 20 ; lv2:symbol "h2_amount" ; lv2:name "Legacy H2" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 0 ; units:unit units:pc ],
-[ a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "exciter" ; lv2:name "Exciter" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 0 ; units:unit units:pc ] .
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 21 ; lv2:symbol "exciter" ; lv2:name "Exciter" ; lv2:minimum 0 ; lv2:maximum 120 ; lv2:default 0 ; units:unit units:pc ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 22 ; lv2:symbol "dyno_amount" ; lv2:name "Dyno amount" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:pc ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 23 ; lv2:symbol "dyno_master" ; lv2:name "Dyno master threshold" ; lv2:minimum -60 ; lv2:maximum 0 ; lv2:default -24 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 24 ; lv2:symbol "dyno_route" ; lv2:name "Dyno routing" ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:default 1 ; lv2:portProperty lv2:connectionOptional, lv2:integer, lv2:enumeration ; lv2:scalePoint [ rdfs:label "Pre" ; rdf:value 0 ], [ rdfs:label "Parallel" ; rdf:value 1 ], [ rdfs:label "Post" ; rdf:value 2 ] ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 25 ; lv2:symbol "dyno_low" ; lv2:name "Dyno Low threshold offset" ; lv2:minimum -24 ; lv2:maximum 24 ; lv2:default 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 26 ; lv2:symbol "dyno_mid" ; lv2:name "Dyno Mid threshold offset" ; lv2:minimum -24 ; lv2:maximum 36 ; lv2:default 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 27 ; lv2:symbol "dyno_presence" ; lv2:name "Dyno Presence threshold offset" ; lv2:minimum -24 ; lv2:maximum 24 ; lv2:default 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 28 ; lv2:symbol "dyno_air" ; lv2:name "Dyno Air threshold offset" ; lv2:minimum -24 ; lv2:maximum 24 ; lv2:default 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 29 ; lv2:symbol "dyno_on_low" ; lv2:name "Dyno Low enable" ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:default 1 ; lv2:portProperty lv2:connectionOptional, lv2:toggled, lv2:integer ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 30 ; lv2:symbol "dyno_on_mid" ; lv2:name "Dyno Mid enable" ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:default 1 ; lv2:portProperty lv2:connectionOptional, lv2:toggled, lv2:integer ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 31 ; lv2:symbol "dyno_on_presence" ; lv2:name "Dyno Presence enable" ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:default 1 ; lv2:portProperty lv2:connectionOptional, lv2:toggled, lv2:integer ],
+[ a lv2:InputPort, lv2:ControlPort ; lv2:index 32 ; lv2:symbol "dyno_on_air" ; lv2:name "Dyno Air enable" ; lv2:minimum 0 ; lv2:maximum 1 ; lv2:default 1 ; lv2:portProperty lv2:connectionOptional, lv2:toggled, lv2:integer ],
+[ a lv2:OutputPort, lv2:ControlPort ; lv2:index 33 ; lv2:symbol "dyno_delta_low" ; lv2:name "Dyno relative colour low" ; lv2:minimum -72 ; lv2:maximum 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:OutputPort, lv2:ControlPort ; lv2:index 34 ; lv2:symbol "dyno_delta_mid" ; lv2:name "Dyno relative colour mid" ; lv2:minimum -72 ; lv2:maximum 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:OutputPort, lv2:ControlPort ; lv2:index 35 ; lv2:symbol "dyno_delta_presence" ; lv2:name "Dyno relative colour presence" ; lv2:minimum -72 ; lv2:maximum 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ],
+[ a lv2:OutputPort, lv2:ControlPort ; lv2:index 36 ; lv2:symbol "dyno_delta_air" ; lv2:name "Dyno relative colour air" ; lv2:minimum -72 ; lv2:maximum 0 ; lv2:portProperty lv2:connectionOptional ; units:unit units:db ] .

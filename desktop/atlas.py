@@ -7,9 +7,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 panel, font, dest = map(Path, sys.argv[1:])
-atlas = Image.new("RGBA", (2048, 1024))
+atlas = Image.new("RGBA", (2048, 2048))
 with Image.open(panel) as face:
-    if face.size != (1280, 972):
+    if face.size != (1280, 1280):
         raise ValueError("Unexpected panel size")
     atlas.paste(face, (0, 0))
 
@@ -17,7 +17,7 @@ draw = ImageDraw.Draw(atlas)
 for i, char in enumerate("0123456789-.%"):
     draw.text((1320 + i*56, 48), char, font=ImageFont.truetype(str(font), 64),
               fill="white", anchor="mm", stroke_width=1)
-for i, label in enumerate(("All Bands", "Upper Bands", "ON", "OFF", "dBFS")):
+for i, label in enumerate(("All Bands", "Upper Bands", "ON", "OFF", "dBFS", "Pre", "Parallel", "Post")):
     draw.text((1512, 144 + 80*i), label, font=ImageFont.truetype(str(font), 40),
               fill="white", anchor="mm", stroke_width=1)
 png = BytesIO()

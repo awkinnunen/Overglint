@@ -8,7 +8,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build/native"
 OUT = ROOT / "build/packages"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 PREFIX = f"Overglint-{VERSION}"
 
 
@@ -19,7 +19,7 @@ def inventory(base, entries):
             raise FileNotFoundError(path)
         for f in sorted(path.rglob("*")) if path.is_dir() else [path]:
             rel = f.relative_to(base)
-            if f.is_file() and not {".git", "__pycache__", ".DS_Store"}.intersection(rel.parts):
+            if f.is_file() and not {".git", "__pycache__", ".DS_Store", "overglint-panel.html"}.intersection(rel.parts):
                 yield rel.as_posix(), f
 
 
@@ -36,7 +36,7 @@ def package():
     OUT.mkdir(exist_ok=True, parents=True)
     dpf = Path((BUILD / "dpf-path.txt").read_text().strip()).resolve()
     project = ("COPYING", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".github/workflows", "README.md",
-               "Makefile", "overglint.c", "desktop", "docs", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
+               "Makefile", "overglint.c", "desktop", "docs", "mod-plugin-builder", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
     vendor = ("CMakeLists.txt", "LICENSE", "LICENSING.md", "dgl", "distrho", "cmake", "utils")
     files = {"Overglint/"+n: f for n, f in inventory(ROOT, project)}
     files.update({"Overglint/dpf/"+n: f for n, f in inventory(dpf, vendor)})

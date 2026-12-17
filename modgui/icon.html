@@ -1,21 +1,15 @@
-<div class="mod-pedal overglint overglint{{{cns}}}">
-<canvas width="1280" height="972"></canvas>
-<div class="og-handle" mod-role="drag-handle"></div>
-<button type="button" class="og-power" mod-role="bypass" aria-label="Toggle bypass" title="Toggle bypass"><span class="on" mod-role="bypass-light"></span></button>
-<button type="button" class="overglint-control" aria-label="All Bands" title="All Bands" data-key="All Bands" style="left:405px;top:28px;width:101px;height:39px"></button>
-<button type="button" class="overglint-control" aria-label="Upper Bands" title="Upper Bands" data-key="Upper Bands" style="left:507px;top:28px;width:101px;height:39px"></button>
-<button type="button" class="overglint-control" aria-label="Threshold" title="Threshold" data-key="Threshold" style="left:28px;top:99px;width:269px;height:181px"></button>
-<button type="button" class="overglint-control" aria-label="Mix" title="Mix" data-key="Mix" style="left:320px;top:100px;width:292px;height:82px"></button>
-<button type="button" class="overglint-control" aria-label="Exciter" title="Exciter" data-key="Exciter" style="left:320px;top:194px;width:292px;height:84px"></button>
-<button type="button" class="overglint-control" data-key="threshold_low" aria-label="Low threshold" title="Low threshold" style="left:28px;top:404px;width:144px;height:44px"></button>
-<button type="button" class="overglint-control" data-key="threshold_mid" aria-label="Mid threshold" title="Mid threshold" style="left:176px;top:404px;width:144px;height:44px"></button>
-<button type="button" class="overglint-control" data-key="threshold_presence" aria-label="Presence threshold" title="Presence threshold" style="left:324px;top:404px;width:144px;height:44px"></button>
-<button type="button" class="overglint-control" data-key="threshold_air" aria-label="Air threshold" title="Air threshold" style="left:472px;top:404px;width:144px;height:44px"></button>
-<button type="button" class="overglint-control" data-key="enable_low" aria-label="Low band" title="Low on/off" style="left:28px;top:324px;width:144px;height:31px"></button>
-<button type="button" class="overglint-control" data-key="enable_mid" aria-label="Mid band" title="Mid on/off" style="left:176px;top:324px;width:144px;height:31px"></button>
-<button type="button" class="overglint-control" data-key="enable_presence" aria-label="Presence band" title="Presence on/off" style="left:324px;top:324px;width:144px;height:31px"></button>
-<button type="button" class="overglint-control" data-key="enable_air" aria-label="Air band" title="Air on/off" style="left:472px;top:324px;width:144px;height:31px"></button>
-    <div class="mod-pedal-input">
+<div class="mod-pedal overglint{{{cns}}}"><div class="og-matrix">
+<div id="panel">
+<header>
+<div class="brand flex" mod-role="drag-handle"><svg width="37" height="36" viewBox="0 0 37 36" fill="none" stroke-width="4" stroke-linecap="round"><path stroke="var(--u)" d="M3 28L8 16M11 28L21 4"/><path stroke="var(--d)" d="M20 28L28 9M29 28L34 16"/></svg><h1>Overglint</h1></div>
+<button id="power" mod-role="bypass" aria-pressed="true"><span mod-role="bypass-light"></span><span class="power-label">Active</span></button>
+</header>
+<div id="hint" aria-live="polite"></div>
+<section id="matrix"></section>
+<section id="rack"></section>
+<div id="foot">Dyno shows calibrated thresholds in dBFS and colour relative to each band. Mix controls Upward Comp and Exciter.</div>
+</div>
+</div>    <div class="mod-pedal-input">
         {{#effect.ports.audio.input}}
         <div class="mod-input mod-input-disconnected" title="{{name}}" mod-role="input-audio-port" mod-port-symbol="{{symbol}}">
             <div class="mod-pedal-input-image"></div>

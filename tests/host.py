@@ -22,6 +22,9 @@ def check(path):
         np.testing.assert_allclose(output[1], 0, atol=1e-7)
         return output[0, -rate//10:]
 
+    for key in ("Dyno amount", "Dyno routing", "Dyno master threshold", "Dyno Mid threshold offset"):
+        if key not in params:
+            raise ValueError(f"Missing control: {key}")
     for rate in (44100, 48000, 96000):
         for feed, orders in ((5000, (2, 3)), (2500, (4,))):
             signal = np.zeros((2, rate//4), dtype=np.float32)
@@ -39,7 +42,25 @@ def check(path):
                 level = spectrum[feed * order // 10]
                 if not level > 0.0001:
                     raise ValueError(f"{rate} Hz, {feed} Hz feed, H{order} missing ({level})")
-        print(f"PASS {rate} Hz: dry mix, channel isolation, H2, H3, H4", flush=True)
+        signal = np.zeros((2, rate//2), dtype=np.float32)
+        signal[0] = 0.18 * np.sin(2*np.pi*440*np.arange(rate//2)/rate)
+        params["Mode"].raw_value = 0
+        params["Dyno amount"].raw_value = 0
+        clean = render(signal, rate, 1, 0)
+        params["Dyno amount"].raw_value = .85
+        params["Dyno master threshold"].raw_value = .4
+        routes = []
+        for routing in (0, .5, 1):
+            params["Dyno routing"].raw_value = routing
+            shaped = render(signal, rate, 1, 0)
+            if np.max(np.abs(shaped-clean)) < .0001:
+                raise ValueError("Dyno did not change the signal")
+            if any(np.max(np.abs(shaped-v)) < 1e-6 for v in routes):
+                raise ValueError("Dyno routes produced identical output")
+            routes.append(shaped)
+        params["Dyno amount"].raw_value = 0
+        params["Mode"].raw_value = 1
+        print(f"PASS {rate} Hz: dry mix, channel isolation, H2, H3, H4 and all Dyno routes", flush=True)
 
 
 if __name__ == "__main__":

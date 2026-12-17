@@ -1,4 +1,4 @@
-# Overglint 1.1.2 · MOD Dwarf
+# Overglint 1.2.0 · MOD Dwarf
 
 Copy `overglint.mk` into `plugins/package/overglint/` of [MOD Plugin Builder](https://github.com/mod-audio/mod-plugin-builder). The recipe references the release tag. After bootstrapping your builder, run
 
@@ -11,4 +11,4 @@ The bundle is `Overglint.lv2`. Install the Dwarf archive intact using MOD SDK. B
 
 Tested with MOD Plugin Builder 46fa9fd, its patched Buildroot 2016.02, and an external Bootlin AArch64 GCC 6.4 / glibc 2.26 toolchain targeting Cortex-A35. Validation used host LV2 and Sord tools with MOD and KXStudio schemas. This is a local build and has not been submitted to the store.
 
-The MOD version uses the host bypass control. The editor includes an active indicator and a drag handle. The 14 control inputs match the Default preset. The UID stays `urn:plugarikehitys:a-stretch`. Desktop and JSFX downloads retain their previous versions.
+The MOD version uses the host bypass control. The editor includes an active indicator and a drag handle. The 25 control inputs match the Default preset. The LV2 URI stays `urn:plugarikehitys:a-stretch`. LV2 version 4.0 adds optional Dyno controls and four meters. Dyno Amount defaults to zero.

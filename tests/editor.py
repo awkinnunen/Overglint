@@ -11,7 +11,7 @@ import numpy as np
 from pedalboard import load_plugin
 from PIL import ImageGrab
 
-if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
+if os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted" and not os.environ.get("OVERGLINT_TEST_XVFB"):
     raise SystemExit("Only run this screen test on a dedicated GitHub-hosted desktop")
 
 bundle = Path(sys.argv[1])
@@ -33,11 +33,11 @@ def panel():
                 continue
             scale = (end-x)/269
             left, top = round(x-28*scale), round(y-98*scale)
-            right, bottom = round(left+640*scale), round(top+486*scale)
+            right, bottom = round(left+640*scale), round(top+640*scale)
             if left < -3 or top < -3 or right > image.width+3 or bottom > image.height+3:
                 continue
             crop = image.crop((left, top, right, bottom))
-            data = np.asarray(crop.resize((640, 486)), dtype=np.int16)
+            data = np.asarray(crop.resize((640, 640)), dtype=np.int16)
             gold = np.max(np.abs(data[130:265, 90:230] - [240, 183, 101]), axis=2) < 26
             if gold.sum() > 90:
                 return crop, left, top, scale
@@ -63,7 +63,7 @@ def inspect():
                 dest.mkdir(parents=True, exist_ok=True)
                 crop.save(dest / (bundle.name + ".png"))
                 # Exercise host automation via the actual X11 child window.
-                for x, y in ((444, 47), (398, 152), (535, 246), (425, 435)):
+                for x, y in ((444, 47), (398, 152), (535, 246), (425, 435), (397, 472), (318, 521), (277, 607), (45, 549)):
                     subprocess.run(["xdotool", "mousemove", str(round(left+x*scale)),
                                     str(round(top+y*scale)), "click", "1"], check=True)
                     time.sleep(.15)
@@ -82,8 +82,8 @@ if sys.platform == "linux" and not results:
     raise RuntimeError(f"No Overglint panel detected for {bundle.name}")
 if results:
     params = {p.name: p.raw_value for p in plugin.parameters.values()}
-    for key, target in (("Mode", 0), ("Mix", .25), ("Exciter", .75), ("Presence threshold offset", .75)):
+    for key, target in (("Mode", 0), ("Mix", .25), ("Exciter", .75), ("Presence threshold offset", .75), ("Dyno routing", 1), ("Dyno amount", .5), ("Dyno Mid threshold offset", .75), ("Dyno Low enable", 0)):
         if abs(params[key]-target) > .025:
             raise RuntimeError(f"{key} did not reach the host: {params[key]} vs {target}")
-    print("PASS Mode, Mix, Exciter and individual threshold gestures reached the host")
+    print("PASS Mode, Mix, Exciter, Dyno and individual threshold gestures reached the host")
 print("Editor closed", bundle.name, results)

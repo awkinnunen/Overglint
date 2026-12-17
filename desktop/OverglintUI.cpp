@@ -3,6 +3,7 @@
 #include "DistrhoPluginUtils.hpp"
 #include "OpenGL-include.hpp"
 #include "Controls.hpp"
+#include "panel.h"
 #include "Atlas.hpp"
 #include <algorithm>
 #include <cmath>
@@ -41,6 +42,7 @@ void sprite(double u, double v, double w, double h, double x, double y,
     ink(color);
     glEnable(GL_TEXTURE_2D);
     if (u >= seam) u -= tileOrigin;
+    if (v >= seam) v -= tileOrigin;
     glBegin(GL_QUADS);
     glTexCoord2d(u/1024, v/1024);         glVertex2d(x,y);
     glTexCoord2d((u+w)/1024, v/1024);     glVertex2d(x+w*scale,y);
@@ -77,8 +79,8 @@ void number(double value, bool percent, double x, double y, double size, unsigne
 
 struct Layout {
     double scale, left, top;
-    Layout(unsigned w, unsigned h) : scale(std::max(.01, std::min(w/640., h/486.))),
-        left((w-640*scale)/2), top((h-486*scale)/2) {}
+    Layout(unsigned w, unsigned h) : scale(std::max(.01, std::min(w/640., h/640.))),
+        left((w-640*scale)/2), top((h-640*scale)/2) {}
     double x(double px) const { return (px-left)/scale; }
     double y(double py) const { return (py-top)/scale; }
 };
@@ -95,14 +97,14 @@ int hit(double x, double y) {
         if (y >= 324 && y <= 355) return toggle + band;
         if (y >= 404 && y <= 448) return offset + band;
     }
-    return -1;
+    return og_hit(x,y);
 }
 
 bool isSwitch(int i) { return i >= toggle && i < toggle+4; }
-bool isOffset(int i) { return i >= offset && i < offset+4; }
+static_assert(count == OG_CONTROLS, "The editor requires all audio controls and meters");
 
 class OverglintUI final : public UI {
-    GLuint texture[2] = {};
+    GLuint texture[4] = {};
     void* meterSource = nullptr;
     bool traceFrame = std::getenv("OVERGLINT_TRACE_EDITOR") != nullptr;
     float values[count] = {};
@@ -120,16 +122,16 @@ class OverglintUI final : public UI {
         auto* pixels = stbi_load_from_memory(embeddedAtlas, sizeof(embeddedAtlas), &w, &h, &channels, 4);
         if (!pixels) return false;
         // A Windows software OpenGL context can be limited to 1024 pixels.
-        // Split the 2048-wide atlas without reducing label or panel detail.
-        glGenTextures(2, texture);
+        // Split the 2048-square atlas without reducing label or panel detail.
+        glGenTextures(4, texture);
         glPixelStorei(GL_UNPACK_ROW_LENGTH, w);
-        bool valid = w == 2048 && h == 1024;
-        for (int i=0; valid && i<2; ++i) {
+        bool valid = w == 2048 && h == 2048;
+        for (int i=0; valid && i<4; ++i) {
             glBindTexture(GL_TEXTURE_2D, texture[i]);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1024, h, 0, GL_RGBA,
-                         GL_UNSIGNED_BYTE, pixels + 4*tileOrigin*i);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1024, 1024, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, pixels + 4*tileOrigin*((i%2)+(i/2)*w));
             GLint width = 0;
             glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
             valid = width == 1024;
@@ -137,16 +139,18 @@ class OverglintUI final : public UI {
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
         stbi_image_free(pixels);
         if (!valid) {
-            glDeleteTextures(2, texture);
-            texture[0] = texture[1] = 0;
+            glDeleteTextures(4, texture);
+            for (auto& id : texture) id = 0;
         }
         return valid;
     }
 
     void uiIdle() override {
         if (meterSource)
-            for (unsigned i=0; i<4; ++i)
+            for (unsigned i=0; i<4; ++i) {
                 parameterChanged(meter+i, readMeter(meterSource, i));
+                parameterChanged(OG_COLOUR+i, readMeter(meterSource, 4+i));
+            }
     }
 
     void parameterChanged(uint32_t i, float value) override {
@@ -172,8 +176,8 @@ class OverglintUI final : public UI {
     void slide(double x, double y, bool fine) {
         const int i = dragging;
         const auto& c = controls[i];
-        const double width = isOffset(i) ? 132 : 273;
-        const double left = isOffset(i) ? 30+148*(i-offset) : 330;
+        const double width = og_width(i);
+        const double left = og_left(i);
         const double span = c.high-c.low;
         if (i == drive) change(i, initial + (y-startY)*span/(fine ? 1500 : 150));
         else if (fine) change(i, initial + (x-startX)*span/(10*width));
@@ -199,6 +203,9 @@ class OverglintUI final : public UI {
             single(mode, x >= 507);
             for (int j = toggle; j < toggle+4; ++j)
                 if (values[j] != -1) single(j, -1);
+            last = -1;
+        } else if (i == OG_ROUTE || og_dyn_switch(i)) {
+            single(i, i == OG_ROUTE ? int((x-203)/78) : values[i]<.5f);
             last = -1;
         } else if (isSwitch(i)) {
             single(i, !enabled(i-toggle));
@@ -230,8 +237,8 @@ class OverglintUI final : public UI {
         if (dragging >= 0) return false;
         const Layout layout(getWidth(), getHeight());
         const int i = hit(layout.x(e.pos.getX()), layout.y(e.pos.getY()));
-        if (i <= mode || isSwitch(i)) return false;
-        double step = (i == mix || i == exciter) ? 1 : .5;
+        if (i <= mode || isSwitch(i) || i == OG_ROUTE || og_dyn_switch(i)) return false;
+        double step = (i == mix || i == exciter || i == OG_AMOUNT) ? 1 : .5;
         if (e.mod & kModifierShift) step *= .1;
         single(i, values[i] + (i == drive ? -step : step)*e.delta.getY());
         return true;
@@ -265,10 +272,13 @@ class OverglintUI final : public UI {
         glPushMatrix();
         glTranslated(layout.left, layout.top, 0);
         glScaled(layout.scale, layout.scale, 1);
-        glBindTexture(GL_TEXTURE_2D, texture[0]);
-        sprite(0,0,seam,972,0,0,.5,0xffffff);
+        for (int i=0; i<4; ++i) {
+            glBindTexture(GL_TEXTURE_2D, texture[i]);
+            double u = (i%2)*seam, v = (i/2)*seam;
+            sprite(u,v,u ? 1280-seam : seam,v ? 1280-seam : seam,u*.5,v*.5,.5,0xffffff);
+        }
+        // The text and digit sprites are in the upper right tile.
         glBindTexture(GL_TEXTURE_2D, texture[1]);
-        sprite(seam,0,1280-seam,972,seam*.5,0,.5,0xffffff);
         for (int m=0; m<2; ++m) {
             bool selected = true;
             for (int j=0; j<4; ++j)
@@ -293,10 +303,10 @@ class OverglintUI final : public UI {
         number(threshold, false, 162,192,26,paper);
         label(4,162,214,10,muted);
         for (int i : {mix, exciter}) {
-            const double x = 330+2.73*values[i], y = i == mix ? 152 : 246;
+            const double x = 330+273.0*values[i]/controls[i].high, y = i == mix ? 152 : 246;
             box(330,y-2.5,x-330,5,mint);
             box(x-4,y-8.5,8,17,paper);
-            number(values[i], true, 565,y-29,18,paper);
+            number(i == mix ? values[i] : values[i]<=110 ? values[i]/11 : 10+(values[i]-110)/10, i == mix, 565,y-29,18,paper);
         }
         for (int b=0; b<4; ++b) {
             const double x = 30+148*b;
@@ -306,6 +316,27 @@ class OverglintUI final : public UI {
             box(x,357,132*(values[meter+b]+72)/72,6,b < 2 ? mint : gold);
             number(threshold+values[offset+b], false, x+66,420,16,color);
             box(x+132*(18+values[offset+b])/36-3,430,6,11,color);
+        }
+        for (int j=0; j<3; ++j) {
+            const bool on = std::round(values[OG_ROUTE]) == j;
+            box(203+78*j,458,76,28,on ? gold : 0x273b48);
+            label(5+j,241+78*j,472,12,on ? 0x102831 : paper);
+            const int i = og_global[j];
+            const double x = og_left(i), w = og_width(i);
+            const double pos = w*(values[i]-controls[i].low)/(controls[i].high-controls[i].low);
+            box(x,519,pos,4,i==OG_OUTPUT ? paper : gold);
+            box(x+pos-3,514,6,14,paper);
+            number(values[i],i==OG_AMOUNT,x+148,502,15,paper);
+        }
+        for (int b=0; b<4; ++b) {
+            const double x = 30+148*b;
+            const bool on = values[OG_SWITCH+b] >= .5f;
+            const int i = OG_OFFSET+b;
+            box(x,538,30,22,on ? gold : 0x454c49);
+            label(on ? 2 : 3,x+15,549,10,on ? 0x102831 : paper);
+            box(x,566,132*(values[OG_COLOUR+b]+72)/72,6,gold);
+            number(values[OG_MASTER]+values[i]-og_sensitivity[b],false,x+66,591,16,on ? paper : muted);
+            box(x+132*(values[i]-controls[i].low)/(controls[i].high-controls[i].low)-3,602,6,11,on ? gold : muted);
         }
         glPopMatrix();
         glBindTexture(GL_TEXTURE_2D, 0);
@@ -317,11 +348,11 @@ public:
         for (unsigned i=0; i<count; ++i) values[i] = controls[i].initial;
         if (std::strcmp(getPluginFormatName(), "VST3") == 0)
             meterSource = getPluginInstancePointer();
-        setGeometryConstraints(640, 486, true);
+        setGeometryConstraints(640, 640, true);
     }
     ~OverglintUI() override {
         finish();
-        if (texture[0]) glDeleteTextures(2, texture);
+        if (texture[0]) glDeleteTextures(4, texture);
     }
 };
 }

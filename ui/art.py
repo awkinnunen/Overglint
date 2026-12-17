@@ -19,7 +19,7 @@ def rgb(value):
 
 
 def panel():
-    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, 1280, 972)
+    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, 1280, 1280)
     cr = cairo.Context(surface)
     cr.scale(2, 2)
 
@@ -56,7 +56,7 @@ def panel():
         cr.move_to(x, y)
         cr.show_text(words)
 
-    bg = cairo.LinearGradient(0, 0, 590, 486)
+    bg = cairo.LinearGradient(0, 0, 590, 640)
     bg.add_color_stop_rgb(0, *rgb("#203745"))
     bg.add_color_stop_rgb(0.52, *rgb("#14232e"))
     bg.add_color_stop_rgb(1, *rgb("#101d26"))
@@ -87,11 +87,11 @@ def panel():
     for title, top in (("Mix", 100), ("Exciter", 194)):
         text(327, top+29, title, 22, bold=True)
         line(330, top+52, 603, top+52, LINE, 5)
-        text(330, top+73, "0%", 11, MUTED)
-        text(604, top+73, "100%", 11, MUTED, align="right")
+        text(330, top+73, "0%" if title=="Mix" else "0", 11, MUTED)
+        text(604, top+73, "100%" if title=="Mix" else "11", 11, MUTED, align="right")
     line(326, 186, 606, 186, LINE)
     line(28, 295, 612, 295, LINE)
-    text(30, 317, "ADDED SIGNAL", 12, TEAL, True)
+    text(30, 317, "UPWARD COMP", 12, TEAL, True)
     text(611, 317, "PEAK  /  −72 … 0 dBFS", 10, MUTED, align="right")
     for i, name in enumerate(("Low  ·  <80 Hz", "Mid  ·  80 Hz–3 kHz",
                               "Presence  ·  >3 kHz", "Air  ·  >9 kHz")):
@@ -103,9 +103,19 @@ def panel():
     text(30, 402, "BAND THRESHOLD", 12, TEAL, True)
     text(611, 402, "dBFS", 11, MUTED, align="right")
     line(28, 450, 612, 450, LINE)
-    text(30, 470, "Click a band to switch it on or off.", 11, MUTED)
-    text(611, 470, "Shift for fine adjustment  ·  Double-click to reset",
-         11, MUTED, align="right")
+    rect(0, 451, 640, 189, "#172732")
+    text(30, 478, "DYNO", 16, GOLD, True)
+    text(611, 478, "RELATIVE COLOUR  /  dB", 10, MUTED, align="right")
+    for x, name in ((30, "Master · dBFS"), (230, "Amount"), (430, "Output · dB")):
+        text(x, 507, name, 12, PAPER, bold=True)
+        line(x, 521, x+176, 521, LINE, 4)
+    for i, name in enumerate(("Low", "Mid", "Presence", "Air")):
+        x = 30 + 148*i
+        text(x+37, 553, name, 12, PAPER, bold=True)
+        rect(x, 566, 132, 6, "#354651")
+        line(x, 607, x+132, 607, LINE, 3)
+    text(30, 630, "Effective thresholds in dBFS", 10, MUTED)
+    text(611, 630, "Shift for fine adjustment  ·  Double-click to reset", 10, MUTED, align="right")
     for folder in ("jsfx", "modgui"):
         (ROOT / folder).mkdir(exist_ok=True)
         surface.write_to_png(str(ROOT / folder / "panel.png"))

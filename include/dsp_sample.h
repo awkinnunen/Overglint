@@ -18,7 +18,7 @@ static inline Sample smaller(Sample a, Sample b) { return vminq_f64(a,b); }
 static inline Sample root(Sample a) { return vsqrtq_f64(a); }
 static inline double stereo_peak(Sample a) { return vmaxvq_f64(a); }
 static inline Sample flush_small(Sample a, double threshold) {
-    return vbslq_f64(vcgeq_f64(vabsq_f64(a),both(threshold)),a,both(0));
+    return vbslq_f64(vcageq_f64(a,both(threshold)),a,both(0));
 }
 #elif !defined(OVERGLINT_SCALAR) && defined(__SSE2__) && defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
 #include <emmintrin.h>

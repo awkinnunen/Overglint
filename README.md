@@ -1,40 +1,56 @@
-# Overglint
+# Overglint 1.2.0
 
-Overglint is a stereo audio enhancer for bringing out breath, consonants and upper harmonics. Four parallel dynamics bands lift quiet detail. A separate Exciter control blends three harmonics into the return.
+Overglint is a stereo enhancer. **Upward Comp** lifts quiet detail, **Dyno** adds level-dependent saturation and **Exciter** brings out upper harmonics. All three mix into a dry path with no added latency. Left and right have independent detectors.
 
-![Overglint editor with master threshold, mix, exciter and four band meters](modgui/screenshot.png)
+![Desktop editor with separate Upward Comp and Dyno meters and three routing options](docs/desktop.png)
 
 ## Download and install
 
-| Format | Package | Installation |
+[Release notes and all downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.0) · [SHA-256 checksums](downloads/SHA256SUMS)
+
+Close your host, replace the entire existing bundle for each format you use and rescan plug-ins. Keep just one copy per format. In REAPER, choose **Options → Show REAPER resource path** to locate the Effects directory.
+
+| Platform | Package | Where to install |
 | --- | --- | --- |
-| REAPER JSFX · Linux and Windows | [Overglint 1.0.0 JSFX](downloads/Overglint-1.0.0-JSFX.zip) | In REAPER, open **Options → Show REAPER resource path**. Copy the extracted Overglint folder into Effects. Refresh the FX browser. |
-| Linux x86-64 · LV2 | [Overglint 1.1.1 LV2](downloads/Overglint-1.1.1-Linux-x86_64-LV2.tar.gz) | Copy Overglint.lv2 into ~/.lv2 and rescan plugins. Includes a scalable X11 editor. |
-| Linux x86-64 · VST3 | [Overglint 1.1.1 Linux VST3](downloads/Overglint-1.1.1-Linux-x86_64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `~/.vst3/`. |
-| Windows x64 · VST3 | [Overglint 1.1.1 Windows VST3](downloads/Overglint-1.1.1-Windows-x64-VST3.zip) | Copy the entire `Overglint.vst3` folder into `C:\Program Files\Common Files\VST3\`. |
-| macOS · VST3 | [Overglint 1.1.1 Mac VST3](downloads/Overglint-1.1.1-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
-| macOS · Audio Unit (AUv2) | [Overglint 1.1.1 Mac AU](downloads/Overglint-1.1.1-macOS-AU.zip) | Copy `Overglint.component` into `/Library/Audio/Plug-Ins/Components/` for all users. Requires administrator access. |
-| MOD Dwarf · LV2 AArch64 | [Overglint 1.1.2 Dwarf LV2](downloads/Overglint-1.1.2-Dwarf-LV2.tar.gz) | Install the extracted Overglint.lv2 bundle using your MOD installation workflow and reload the pedalboard. Includes a MOD editor. |
+| REAPER | [JSFX](downloads/Overglint-1.2.0-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
+| Linux x86-64 | [LV2](downloads/Overglint-1.2.0-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
+| Linux x86-64 | [VST3](downloads/Overglint-1.2.0-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
+| Windows x64 | [VST3](downloads/Overglint-1.2.0-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
+| macOS 11+ universal | [VST3](downloads/Overglint-1.2.0-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
+| macOS 11+ universal | [Audio Unit (AUv2)](downloads/Overglint-1.2.0-macOS-AU.zip) | Copy `Overglint.component` into `~/Library/Audio/Plug-Ins/Components/`. |
+| MOD Dwarf AArch64 | [LV2](downloads/Overglint-1.2.0-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
 
-[1.1.2 Dwarf source](downloads/Overglint-1.1.2-LV2-source.zip) · [MOD Plugin Builder](mod-plugin-builder/) · [1.1.1 source with desktop dependencies](downloads/Overglint-1.1.1-source.zip) · [LV2 source](downloads/Overglint-1.1.1-LV2-source.zip) · [SHA-256 checksums](downloads/SHA256SUMS)
+[Full source with DPF and Pugl](downloads/Overglint-1.2.0-source.zip) · [LV2 source](downloads/Overglint-1.2.0-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
 
-**Version 1.1.1** reduces CPU use in LV2, VST3 and AU. The DSP can process both stereo channels in parallel while keeping each channel’s filters and dynamics independent. The band detectors keep tracking the input when muted. The controls, plug-in IDs and exciter harmonics are unchanged. JSFX uses a separate implementation and remains at 1.0.0.
+### Updating older sessions
 
-**Installing an update** · Close your host before replacing an older bundle. Install just one copy per format, then rescan. On MOD Dwarf, switch to a pedalboard without Overglint before replacing the bundle. The VST3 and AU editors use OpenGL. Use the host’s generic parameter view for Output and Legacy H2.
+The plug-in IDs and existing parameter order stay the same. The LV2 metadata now reports 4.0 for the new optional ports. Dyno defaults to 0% Amount. Exciter now goes to 120% in the host, displayed as 11 in the custom editor. Check older presets and automation lanes that store normalized Exciter values. For example, an old 100% setting at the top of a normalized lane can recall at 120%. Leave headroom and use Output to match levels.
+
+The VST3 and AU editors require OpenGL. The native plug-ins retain Legacy H2 in the host parameter view for compatibility.
 
 **macOS** · Both plug-ins are universal binaries targeting macOS 11 or later on Apple silicon and Intel. Quit your audio host, unzip the package and copy the complete bundle to the folder listed above. In Finder, press Shift-Command-G to open the folder. Reopen your host and rescan plug-ins.
 
 The bundles are ad hoc signed and have no Apple notarization. If macOS blocks a plug-in, verify the download and follow [Apple’s guidance for opening downloaded software](https://support.apple.com/en-us/102445) before rescanning. In Logic Pro, use **Settings → Plug-In Manager → Overglint → Reset & Rescan Selection** and insert the plug-in on a stereo channel. If loading fails, run `auval -v aufx Astr Plgr` in Terminal and report the output, macOS version, processor and Logic version.
 
-## Controls
+## Getting started
 
-**Upper Bands** selects Presence (above 3 kHz) and Air (above 9 kHz). **All Bands** also includes Low (below 80 Hz) and Mid (nominally 80 Hz–3 kHz). The two high bands overlap. Click individual band switches to make a custom combination.
+1. Start with **Upper Bands**, Master Threshold at −40 dBFS, Mix at 50% and Exciter and Dyno Amount at zero. Raise Mix to hear the lift. **All Bands** also brings in Low and Mid.
+2. Select **Parallel**, turn on only Mid in the Dyno row and bring Amount up to 20%. Start at −24 dBFS. Lower the Dyno threshold to colour quieter notes or raise it if Mid dominates.
+3. Switch between **Pre**, **Parallel** and **Post**. Listen to the attack and the decay. Add Exciter gradually, then match the bypassed level with Output. To hear the dry input alone, set Mix and Amount to zero and Output to 0 dB.
 
-**Master Threshold** sets the operating point for all detectors. A higher threshold allows more lift at moderate levels. Each band has its own ±18 dB offset. Custom editors display the effective threshold in dBFS. The generic parameter named Detector trim maps to a master threshold of −40 dBFS minus the trim value.
+| Routing | What Dyno receives | Interaction with Upward Comp |
+| --- | --- | --- |
+| Pre | The original band | The shaped band feeds the detector and gain stage. |
+| Parallel | The original band | Each section processes the band independently. |
+| Post | The band plus its mixed upward return | Raising Mix can drive Dyno harder. |
 
-**Mix** sets how much processed signal is added to the dry input. **Exciter** controls the harmonic return. At 0% Mix and unity output trim the dry signal passes unchanged. The effect can raise peaks substantially at high Exciter settings. Allow headroom on the following insert.
+**Upward Comp** has a master threshold and four ±18 dB offsets. A higher threshold allows more lift at moderate levels. The host's Detector trim maps to −40 dBFS minus the trim. **Mix** controls the Upward Comp and Exciter returns. The four upper meters show added level in dBFS after Mix and Output.
 
-The four meters show the level added by each dynamics band after its enable, Mix and output gain. Each displays the higher left/right peak with a 220 ms decay. The exciter has its own return. Shift-drag for finer adjustments or double-click to reset a continuous control.
+**Dyno** has independent band switches, a master threshold and four offsets. **Amount** controls its return even when Mix is zero. Its meters show the level of the nonlinear return relative to each band in dB. A high reading can represent a very quiet band. See the [Dyno guide](docs/dyno.md) for calibrated thresholds, meter behaviour and CPU measurements.
+
+**Exciter** adds H2, H3 and H4. The panel reads 10 at 110% and 11 at 120%. The last division adds another 10% to the Exciter return. Strong settings can push the output above full scale.
+
+![MOD Dwarf editor with four bands, eight meters and Dyno routing](modgui/screenshot.png)
 
 ## How input level affects fundamental gain
 
@@ -42,9 +58,9 @@ Overglint gives quieter high frequencies more lift. At 16 kHz, the fundamental r
 
 The top graph tracks the level change at the original sine frequency. The smaller graphs show the second, third and fourth harmonics added by the exciter. Both input levels use the same settings.
 
-![Fundamental gain across 20 Hz to 20 kHz. The quieter input shows a deeper dip around 1.5 kHz and more high-frequency lift.](docs/overglint-fundamental-gain.svg)
+![Fundamental gain across 20 Hz to 20 kHz. The quieter input shows a deeper dip around 1.5 kHz and more high-frequency lift.](docs/overglint-fundamental-gain.png)
 
-[Full-size chart](docs/overglint-fundamental-gain.svg) · [Measurement data (CSV)](docs/overglint-fundamental-gain.csv)
+[Full-size chart](docs/overglint-fundamental-gain.png) · [Measurement data (CSV)](docs/overglint-fundamental-gain.csv)
 
 <details>
 <summary>Measurement method</summary>
@@ -81,7 +97,7 @@ python tools/desktop.py
 
 On macOS use Xcode command line tools. Install Pillow, run `desktop/build-macos.sh` and then `python3 tools/desktop.py`. This builds universal bundles, installs the final property lists and applies ad hoc signatures.
 
-The packager writes ZIPs and checksums to `build/packages`. Each binary ZIP includes its own corresponding source. The [desktop workflow](.github/workflows/desktop.yml) extracts and installs the packages on isolated runners. It checks dry pass-through, channel isolation and H2–H4 with Pedalboard at 44.1, 48 and 96 kHz. It opens each editor and checks the rendered panel. Both Mac architectures use the same archives and run Apple's AU validator. These automated tests do not cover Logic Pro, REAPER or a web browser’s first-download security prompts.
+The packager writes ZIPs and checksums to `build/packages`. Each binary ZIP includes its own corresponding source. The [desktop workflow](.github/workflows/desktop.yml) extracts and installs the packages on isolated runners. It checks dry pass-through, channel isolation, all three Dyno routes and H2–H4 with Pedalboard at 44.1, 48 and 96 kHz. It opens each editor and checks the rendered panel. Both Mac architectures use the same archives and run Apple's AU validator. These automated tests do not cover Logic Pro, REAPER or a web browser’s first-download security prompts.
 
 ### LV2 and JSFX
 
@@ -93,7 +109,7 @@ python3 tests/dsp.py
 make WITH_X11=0 BUNDLE=build/dwarf/Overglint.lv2 CC=aarch64-linux-gnu-gcc
 ```
 
-The Dwarf release uses Zig 0.17.1 with the Cortex-A35 target. To build both LV2 packages from a clean checkout and compare the Linux plug-in with the previous version, run the following on Linux x86-64.
+The Dwarf release uses Zig 0.17.1 with the Cortex-A35 target. To build both LV2 packages from a clean checkout and compare the Linux plug-in with the 1.0.0 reference, run the following on Linux x86-64.
 
 ```sh
 make CC="zig cc -target x86_64-linux-gnu.2.17" \
@@ -103,14 +119,14 @@ make
 make WITH_X11=0 BUNDLE=build/dwarf/Overglint.lv2 \
   CC="zig cc -target aarch64-linux-gnu.2.17 -mcpu=cortex_a35" \
   CFLAGS="-O3 -Wall -Wextra -fno-math-errno -ffp-contract=on -fvisibility=hidden -s"
-python3 tools/package.py --lv2
+python3 tools/package.py --lv2 --jsfx
 mkdir -p build/reference
 tar -xzf downloads/Overglint-1.0.0-Linux-x86_64-LV2.tar.gz -C build/reference Overglint.lv2
 cc -std=c99 -O2 -Iinclude tests/lv2_compare.c -ldl -lm -o build/compare
 build/compare build/reference/Overglint.lv2/overglint.so build/linux/Overglint.lv2/overglint.so bench
 ```
 
-To regenerate the faceplate, install Pycairo and Liberation Sans and run `python3 ui/art.py`. Run `make artwork` to also render the editor screenshot and thumbnail.
+To regenerate the faceplate, install Pycairo and Liberation Sans and run `python3 ui/art.py`. Run `make artwork` to also render the desktop screenshot.
 
 ## License
 
