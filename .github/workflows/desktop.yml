@@ -2,7 +2,7 @@ name: Packaged LV2, VST3 and AU
 on:
   workflow_dispatch:
   push:
-    branches: [main, desktop-ui]
+    branches: [main, desktop-ui, codex/overglint-1.2.0]
     paths:
       - .github/workflows/desktop.yml
       - desktop/**
@@ -12,6 +12,9 @@ on:
       - modgui/**
       - overglint.c
       - tools/**
+      - ui/**
+      - jsfx/**
+      - downloads/SHA256SUMS
       - tests/**
 
 permissions:
@@ -33,7 +36,7 @@ jobs:
           cd downloads
           sha256sum --check SHA256SUMS
           mkdir -p ~/.lv2
-          tar -xzf Overglint-1.1.1-${{ matrix.package }}-LV2.tar.gz -C ~/.lv2 Overglint.lv2
+          tar -xzf Overglint-1.2.0-${{ matrix.package }}-LV2.tar.gz -C ~/.lv2 Overglint.lv2
           cd ..
           python3 tests/dsp.py ~/.lv2/Overglint.lv2/overglint.so
           mkdir -p build/reference
@@ -124,7 +127,7 @@ jobs:
 
   stage:
     needs: [apple-silicon, packaged-lv2]
-    if: github.ref == 'refs/heads/desktop-ui' && contains(github.event.head_commit.message, '[stage 1.1.1]')
+    if: github.ref == 'refs/heads/codex/overglint-1.2.0' && contains(github.event.head_commit.message, '[stage 1.2.0]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -137,8 +140,41 @@ jobs:
       - run: |
           python3 tools/collect.py
           (cd downloads && sha256sum --check SHA256SUMS)
-          git add downloads/Overglint-1.1.1-*.zip downloads/SHA256SUMS
+          git add downloads/Overglint-1.2.0-*.zip downloads/SHA256SUMS
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Stage verified Overglint 1.1.1 desktop archives"
-          git push origin HEAD:desktop-ui
+          git commit -m "Stage verified Overglint 1.2.0 archives"
+          git push origin HEAD:codex/overglint-1.2.0
+
+  release:
+    needs: [apple-silicon, packaged-lv2]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Stage verified Overglint 1.2.0 archives'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Publish the tested downloads on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd downloads
+          sha256sum --check SHA256SUMS
+          mkdir -p ../build/release
+          grep '  Overglint-1[.]2[.]0-' SHA256SUMS > ../build/release/SHA256SUMS
+          cp Overglint-1.2.0-* ../build/release/
+          cd ../build/release
+          sha256sum --check SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 9
+          gh release create v1.2.0 --draft --target "$GITHUB_SHA" \
+            --title "Overglint 1.2.0 · Four-band Dyno" --notes-file ../../docs/1.2.0.md \
+            Overglint-1.2.0-* SHA256SUMS
+          mkdir verify
+          gh release download v1.2.0 -D verify
+          cmp SHA256SUMS verify/SHA256SUMS
+          (cd verify && sha256sum --check SHA256SUMS)
+          gh release edit v1.2.0 --draft=false --latest
