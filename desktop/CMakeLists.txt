@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.20)
-project(Overglint VERSION 1.2.0 LANGUAGES C CXX)
+project(Overglint VERSION 1.2.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_C_STANDARD 99)
 if(MSVC)
@@ -24,11 +24,10 @@ endif()
 file(WRITE "${CMAKE_BINARY_DIR}/dpf-path.txt" "${dpf_SOURCE_DIR}")
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(atlas "${CMAKE_CURRENT_BINARY_DIR}/Atlas.hpp")
-set(font "${dpf_SOURCE_DIR}/dgl/src/resources/DejaVuSans.ttf")
 add_custom_command(OUTPUT "${atlas}"
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/atlas.py"
-        "${root}/modgui/panel.png" "${font}" "${atlas}"
-    DEPENDS atlas.py "${root}/modgui/panel.png" "${font}" VERBATIM)
+        "${root}/modgui/panel.png" "${atlas}"
+    DEPENDS atlas.py "${root}/modgui/panel.png" VERBATIM)
 dpf_add_plugin(Overglint TARGETS vst3 au UI_TYPE opengl NO_SHARED_RESOURCES
     FILES_DSP OverglintPlugin.cpp core.c
     FILES_UI OverglintUI.cpp "${atlas}")

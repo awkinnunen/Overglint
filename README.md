@@ -1,30 +1,39 @@
-# Overglint 1.2.0
+# Overglint 1.2.1
 
 Overglint is a stereo enhancer. **Upward Comp** lifts quiet detail, **Dyno** adds level-dependent saturation and **Exciter** brings out upper harmonics. All three mix into a dry path with no added latency. Left and right have independent detectors.
 
 ![Desktop editor with separate Upward Comp and Dyno meters and three routing options](docs/desktop.png)
 
+## Desktop editor in 1.2.1
+
+LV2, VST3, AU and JSFX use the MOD Dwarf layout. Each row represents one band. Upward Comp is on the left and Dyno on the right. The path between the two shows which returns can be heard. With both enabled, Pre puts Dyno first, Parallel splits the path and Post puts Dyno last. With only one enabled, a single block appears. **Bypass** in a row means both returns for that band are off. Use the host to bypass the entire plug-in.
+
+- **All** and **Upper** set the Upward Comp bands and clear their individual overrides. Dyno has separate **All** and **None** buttons.
+- Drag a threshold horizontally. The readout shows the effective threshold in dBFS. The small segmented bar below it shows the band's return level or relative colour.
+- Drag a bottom knob up or down. Hold Shift for finer control, turn the mouse wheel to step through values or double-click to reset. Exciter displays 0–11 while the host stores 0–120%.
+- The illustration uses example levels. At the default settings, Dyno Amount is zero and its paths disappear. The desktop update keeps the existing audio processing, automation parameters and plug-in IDs.
+
 ## Download and install
 
-[Release notes and all downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.0) · [SHA-256 checksums](downloads/SHA256SUMS)
+[Overglint 1.2.1 release notes and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1) · [SHA-256 checksums](downloads/SHA256SUMS)
 
 Close your host, replace the entire existing bundle for each format you use and rescan plug-ins. Keep just one copy per format. In REAPER, choose **Options → Show REAPER resource path** to locate the Effects directory.
 
 | Platform | Package | Where to install |
 | --- | --- | --- |
-| REAPER | [JSFX](downloads/Overglint-1.2.0-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
-| Linux x86-64 | [LV2](downloads/Overglint-1.2.0-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
-| Linux x86-64 | [VST3](downloads/Overglint-1.2.0-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
-| Windows x64 | [VST3](downloads/Overglint-1.2.0-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
-| macOS 11+ universal | [VST3](downloads/Overglint-1.2.0-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
-| macOS 11+ universal | [Audio Unit (AUv2)](downloads/Overglint-1.2.0-macOS-AU.zip) | Copy `Overglint.component` into `~/Library/Audio/Plug-Ins/Components/`. |
-| MOD Dwarf AArch64 | [LV2](downloads/Overglint-1.2.0-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
+| REAPER | [JSFX](downloads/Overglint-1.2.1-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
+| Linux x86-64 | [LV2](downloads/Overglint-1.2.1-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
+| Linux x86-64 | [VST3](downloads/Overglint-1.2.1-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
+| Windows x64 | [VST3](downloads/Overglint-1.2.1-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
+| macOS 11+ universal | [VST3](downloads/Overglint-1.2.1-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
+| macOS 11+ universal | [Audio Unit (AUv2)](downloads/Overglint-1.2.1-macOS-AU.zip) | Copy `Overglint.component` into `~/Library/Audio/Plug-Ins/Components/`. |
+| MOD Dwarf AArch64 | [LV2](downloads/Overglint-1.2.1-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
 
-[Full source with DPF and Pugl](downloads/Overglint-1.2.0-source.zip) · [LV2 source](downloads/Overglint-1.2.0-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
+[Full source with DPF and Pugl](downloads/Overglint-1.2.1-source.zip) · [LV2 source](downloads/Overglint-1.2.1-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
 
 ### Updating older sessions
 
-The plug-in IDs and existing parameter order stay the same. The LV2 metadata now reports 4.0 for the new optional ports. Dyno defaults to 0% Amount. Exciter now goes to 120% in the host, displayed as 11 in the custom editor. Check older presets and automation lanes that store normalized Exciter values. For example, an old 100% setting at the top of a normalized lane can recall at 120%. Leave headroom and use Output to match levels.
+The plug-in IDs and existing parameter order stay the same. The LV2 metadata remains at 4.0. The Dwarf DSP and panel are unchanged from 1.2.0, so existing 1.2.0 Dwarf installations can stay in place. Dyno defaults to 0% Amount. Since 1.2.0, Exciter goes to 120% in the host, displayed as 11 in the custom editor. Check older presets and automation lanes that store normalized Exciter values. For example, an old 100% setting at the top of a normalized lane can recall at 120%. Leave headroom and use Output to match levels.
 
 The VST3 and AU editors require OpenGL. The native plug-ins retain Legacy H2 in the host parameter view for compatibility.
 
@@ -84,20 +93,19 @@ The four-band parallel architecture is informed by Ray Dolby's 1967 paper [An Au
 
 ### Desktop plug-ins
 
-Use CMake 3.20 or newer, a C++14 compiler, Python 3 and Pillow. Linux also needs pkg-config, X11 and OpenGL development headers. Windows uses Visual Studio with the x64 C++ tools. A Git checkout fetches DPF revision `95ca137d46fae634b70e5d6f2c62ace6de6e9323` and its pinned Pugl submodule on first configure. The source ZIP includes these dependencies for offline builds.
+Use CMake 3.20 or newer, a C++14 compiler and Python 3. The graphical tests also use Pillow. Linux also needs pkg-config, X11 and OpenGL development headers. Windows uses Visual Studio with the x64 C++ tools. A Git checkout fetches DPF revision `95ca137d46fae634b70e5d6f2c62ace6de6e9323` and its pinned Pugl submodule on first configure. The source ZIP includes these dependencies for offline builds.
 
 On Linux or Windows run the following from the project root.
 
 ```sh
-python -m pip install pillow
 cmake -S desktop -B build/native -DCMAKE_BUILD_TYPE=Release
 cmake --build build/native --config Release --parallel 3
 python tools/desktop.py
 ```
 
-On macOS use Xcode command line tools. Install Pillow, run `desktop/build-macos.sh` and then `python3 tools/desktop.py`. This builds universal bundles, installs the final property lists and applies ad hoc signatures.
+On macOS use Xcode command line tools. Run `desktop/build-macos.sh` and then `python3 tools/desktop.py`. This builds universal bundles, installs the final property lists and applies ad hoc signatures.
 
-The packager writes ZIPs and checksums to `build/packages`. Each binary ZIP includes its own corresponding source. The [desktop workflow](.github/workflows/desktop.yml) extracts and installs the packages on isolated runners. It checks dry pass-through, channel isolation, all three Dyno routes and H2–H4 with Pedalboard at 44.1, 48 and 96 kHz. It opens each editor and checks the rendered panel. Both Mac architectures use the same archives and run Apple's AU validator. These automated tests do not cover Logic Pro, REAPER or a web browser’s first-download security prompts.
+The packager writes ZIPs and checksums to `build/packages`. Each binary ZIP includes its own corresponding source. The [desktop workflow](.github/workflows/desktop.yml) tests the archived bundles on isolated runners and checks the final downloads again before publication. It checks dry pass-through, channel isolation, all three Dyno routes and H2–H4 with Pedalboard at 44.1, 48 and 96 kHz. It opens each editor and checks the rendered panel. Both Mac architectures use the same archives and run Apple's AU validator. These automated tests do not cover Logic Pro, REAPER or a web browser’s first-download security prompts.
 
 ### LV2 and JSFX
 
@@ -126,7 +134,7 @@ cc -std=c99 -O2 -Iinclude tests/lv2_compare.c -ldl -lm -o build/compare
 build/compare build/reference/Overglint.lv2/overglint.so build/linux/Overglint.lv2/overglint.so bench
 ```
 
-To regenerate the faceplate, install Pycairo and Liberation Sans and run `python3 ui/art.py`. Run `make artwork` to also render the desktop screenshot.
+The repository includes both copies of the desktop sprite sheet. To regenerate them, install Pycairo, Fira Sans and Fira Mono and run `python3 ui/art.py`. Run `make artwork` on Linux to also render the desktop screenshot. The Dwarf editor uses its own HTML, CSS and JavaScript.
 
 ## License
 

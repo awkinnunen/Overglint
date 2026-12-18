@@ -149,12 +149,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-Liberation Sans is used to render artwork (SIL Open Font License 1.1). Fonts are supplied by the system.
+The desktop artwork is rendered with Fira Sans and Fira Mono (SIL Open Font License 1.1). The artwork generator uses fonts supplied by the system.
 
 Desktop editor (VST3 and Audio Unit, version 1.1.0 and later)
 
 DGL is part of the DISTRHO Plugin Framework. Pugl is copyright 2011-2022
 David Robillard. The editor decodes built-in PNG data with Sean Barrett's
-public-domain stb_image. The build renders the numeric and button labels
-using DejaVu Sans. See licenses/ in the desktop packages for additional
+public-domain stb_image. See licenses/ in the desktop packages for additional
 copyright and license notices and corresponding-source.zip for sources.

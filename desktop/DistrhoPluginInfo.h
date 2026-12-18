@@ -11,8 +11,8 @@
 // Keep DSP and controller together so hosts need not echo output meters back.
 #define DISTRHO_PLUGIN_WANT_DIRECT_ACCESS 1
 #define DISTRHO_PLUGIN_CLAP_ID "io.github.awkinnunen.overglint.au"
-#define DISTRHO_UI_DEFAULT_WIDTH 672
-#define DISTRHO_UI_DEFAULT_HEIGHT 672
+#define DISTRHO_UI_DEFAULT_WIDTH 884
+#define DISTRHO_UI_DEFAULT_HEIGHT 656
 #define DISTRHO_UI_USER_RESIZABLE 1
 #define DISTRHO_PLUGIN_IS_RT_SAFE 1
 #define DISTRHO_PLUGIN_VST3_CATEGORIES "Fx|Dynamics|Stereo"

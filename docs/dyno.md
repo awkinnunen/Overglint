@@ -1,4 +1,4 @@
-# Dyno in Overglint 1.2.0
+# Dyno in Overglint 1.2.1
 
 [Download and installation](../README.md#download-and-install) · [Routing overview](../README.md#getting-started)
 

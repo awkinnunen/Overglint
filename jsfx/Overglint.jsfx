@@ -1,5 +1,5 @@
 desc:Overglint
-version:1.2.0
+version:1.2.1
 tags:dynamics enhancer stereo
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Four-band parallel audio enhancer.
@@ -233,103 +233,139 @@ loop(4,
 spl0=process_channel(left_state,abs(spl0)<input_ceiling ? spl0 : 0);
 spl1=process_channel(right_state,abs(spl1)<input_ceiling ? spl1 : 0);
 
-@gfx 672 672
-function color(rgb) (gfx_set(((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255,1););
-function box(x,y,w,h,rgb) (color(rgb);gfx_rect(ox+x*sc,oy+y*sc,w*sc,h*sc););
-function label(str,x,y,sz,rgb) local(w,h) (
-  gfx_setfont(1,"Arial",max(1,floor(sz*sc)));gfx_measurestr(str,w,h);
-  gfx_x=ox+sc*x-w/2;gfx_y=oy+sc*y-h/2;color(rgb);gfx_drawstr(str);
+@gfx 884 656
+// The same logical coordinates and 2x sprite sheet as include/panel.h.
+function stamp(u,v,w,h,x,y,alpha) (
+  gfx_a=alpha;
+  w>0 ? gfx_blit(0,1,0,2*u,2*v,2*w,2*h,ox+x*sc,oy+y*sc,w*sc,h*sc);
+);
+function readout(value,col,x,y,alpha,knob) local(n,i,ch,g) (
+  n=floor(abs(value)*10+.5);
+  (knob==0 || knob==2) && n%10==0 ?
+    sprintf(#readout,"%d%%",n/10) :
+    sprintf(#readout,"%s%d.%d%s",value<0 && n ? "-" : "",n/10,n%10,
+            knob==1 ? " / 11" : knob==3 ? " dB" : knob<0 ? "" : "%");
+  knob<0 ? x-=9.5*strlen(#readout);
+  i=0;
+  loop(strlen(#readout),
+    ch=str_getchar(#readout,i);
+    g=ch>=48 && ch<=57 ? ch-48 : ch==45 ? 10 : ch==46 ? 11 : ch==37 ? 12 :
+      ch==47 ? 13 : ch==100 ? 14 : ch==66 ? 15 : -1;
+    g>=0 ? stamp(12*g,902+24*col,12,22,x-1,y-11,alpha);
+    x+=9.5; i+=1;
+  );
+);
+function dial_value(id) local(v) (
+  v=slider(id);
+  id!=13 ? v : v<=110 ? v/11 : 10+(v-110)/10;
+);
+function minimum(id) (id==2 ? -58 : id==15 ? -60 : (id==3 || id==13 || id==14) ? 0 : (id==4 || id>=17) ? -24 : -18;);
+function maximum(id) (id==2 ? -22 : id==15 ? 0 : id==13 ? 11 : (id==3 || id==14) ? 100 : id==4 ? 12 : id==18 ? 36 : id>=17 ? 24 : 18;);
+function track_x(id) (id==2 ? 79 : id==15 ? 631 : id>=17 ? 627 : 75;);
+function track_w(id) (id==2 || id==15 ? 165 : 169;);
+function knob_id(j) (j==0 ? 3 : j==1 ? 13 : j==2 ? 14 : 4;);
+function rotary(id) (id==3 || id==4 || id==13 || id==14;);
+function threshold(id,side,y,on,db) local(x,w,f,a) (
+  x=track_x(id); w=track_w(id); a=on ? 1 : .42;
+  f=max(0,min(1,(slider(id)-minimum(id))/(maximum(id)-minimum(id))));
+  stamp(210,920,w,4,x,y-2,a);
+  stamp(210,904+8*side,f*w,4,x,y-2,a);
+  stamp(950,811,16,28,x-4+(w-8)*f,y-14,a);
+  readout(db,side,312+552*side,y,a,-1);
+);
+function draw_knob(j) local(x,y,id,f,theta,v,col,k,n,t,r) (
+  x=j==0 ? 79 : j==1 ? 287 : j==2 ? 502 : 738;
+  id=knob_id(j); v=dial_value(id);
+  readout(v,j==1 ? 2 : j==2 ? 1 : j,x+44,558,1,j);
+  f=(v-minimum(id))/(maximum(id)-minimum(id));
+  col=j==0 ? 0x68e0cd : j==1 ? 0xe7d3a3 : j==2 ? 0xffb36c : 0xe5ecee;
+  gfx_set(((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255,1);
+  n=max(1,ceil(f*150)); k=0;
+  loop(n+1,
+    theta=$pi*(.75+1.5*f*k/n);
+    gfx_circle(ox+(x+30*cos(theta))*sc,oy+(548+30*sin(theta))*sc,2*sc,1,1);
+    k+=1;
+  );
+  r=10;
+  loop(11,
+    gfx_circle(ox+(x+r*cos(theta))*sc,oy+(548+r*sin(theta))*sc,1.5*sc,1,1);
+    r+=1;
+  );
 );
 function assign(id,value) (
   slider(id)=value;
   slider_automate(1<<(id-1));
 );
-function active_area(x,y) (
-  x>=405 && x<609 && y>=22 && y<=72 ? 1 :
-  x>=28 && x<=297 && y>=99 && y<=280 ? 2 :
-  x>=320 && x<=612 && y>=100 && y<=182 ? 3 :
-  x>=320 && x<=612 && y>=194 && y<=278 ? 13 :
-  x>=28 && x<620 && y>=324 && y<=355 ? 9+floor((x-28)/148) :
-  x>=28 && x<620 && y>=404 && y<=448 ? 5+floor((x-28)/148) :
-  x>=203 && x<437 && y>=455 && y<490 ? 16 :
-  x>=24 && x<624 && y>=490 && y<536 ? (x<224 ? 15 : x<424 ? 14 : 4) :
-  x>=28 && x<620 && y>=536 && y<564 ? 21+floor((x-28)/148) :
-  x>=28 && x<620 && y>=575 && y<618 ? 17+floor((x-28)/148) : 0;
+function adjust(id,val) (
+  val=max(minimum(id),min(maximum(id),val));
+  assign(id,id!=13 ? val : val<=10 ? 11*val : 110+(val-10)*10);
 );
-function minimum(id) (id==2 ? -58 : id==15 ? -60 : (id==3 || id==13 || id==14) ? 0 : (id==4 || id>=17) ? -24 : -18;);
-function maximum(id) (id==2 ? -22 : id==15 ? 0 : id==13 ? 120 : (id==3 || id==14) ? 100 : id==4 ? 12 : id==18 ? 36 : id>=17 ? 24 : 18;);
-function track_x(id) (id==15 ? 30 : id==14 ? 230 : id==4 ? 430 : id>=17 ? 30+148*(id-17) : id>=5 && id<=8 ? 30+148*(id-5) : 330;);
-function track_w(id) (id==15 || id==14 || id==4 ? 176 : id>=17 || (id>=5 && id<=8) ? 132 : 273;);
-function adjust(id,val) (assign(id,max(minimum(id),min(maximum(id),val))););
-sc=max(.001,min(gfx_w/640,gfx_h/640)); ox=(gfx_w-640*sc)/2; oy=(gfx_h-640*sc)/2;
+function active_area(x,y) local(b) (
+  b=floor((y-192)/76);
+  x<0 || x>=884 ? 0 :
+  x>=354 && x<530 && y>=110 && y<183 ? 16 :
+  x>=223 && x<314 && y>=114 && y<144 ? 1 :
+  x>=775 && x<866 && y>=114 && y<144 ? 25 :
+  x>=73 && x<316 && y>=148 && y<189 ? 2 :
+  x>=625 && x<868 && y>=148 && y<189 ? 15 :
+  b>=0 && b<4 && abs(y-231-76*b)<=24 ? (
+    x>=16 && x<68 ? 9+b : x>=69 && x<316 ? 5+b :
+    x>=568 && x<620 ? 21+b : x>=621 && x<868 ? 17+b : 0;
+  ) :
+  y>=505 && y<592 ? knob_id(floor(x/221)) : 0;
+);
+sc=max(.001,min(gfx_w/884,gfx_h/656)); ox=(gfx_w-884*sc)/2; oy=(gfx_h-656*sc)/2;
 mx=(mouse_x-ox)/sc; my=(mouse_y-oy)/sc; hit=active_area(mx,my);
-pressed=mouse_cap&1; fine=(mouse_cap&8) ? .1 : 1;
+pressed=mouse_cap&1; fine=mouse_cap&8;
 pressed && !was_pressed && hit ? (
-  hit==1 ? (
-    assign(1,mx>=507); j=0; loop(4,assign(9+j,0); j+=1;);
-  ) : hit==16 ? assign(16,floor((mx-203)/78)) :
-  hit>=21 ? assign(hit,1-slider(hit)) :
-  hit>=9 && hit<=12 ? assign(hit,band_on(hit-9) ? 1 : 2) : (
+  hit==1 || hit==16 || hit>=21 || (hit>=9 && hit<=12) ? (
+    last_hit=0;
+    hit==1 ? (
+      assign(1,mx>=261); j=0; loop(4,assign(9+j,0); j+=1;);
+    ) : hit==16 ? assign(16,my<135 ? 0 : my<159 ? 1 : 2) :
+    hit==25 ? (j=0; loop(4,assign(21+j,mx<813); j+=1;);) :
+    hit>=21 ? assign(hit,1-slider(hit)) : assign(hit,band_on(hit-9) ? 1 : 2);
+  ) : (
     now=time_precise();
     last_hit==hit && now-last_time<.32 && abs(mx-start_x)<5 && abs(my-start_y)<5 ? (
       assign(hit,hit==2 ? -40 : hit==3 ? 100 : hit==15 ? -24 : 0); drag=0; last_hit=0;
-    ) : (drag=hit; start_val=slider(hit); last_hit=hit;);
+    ) : (drag=hit; start_val=dial_value(hit); last_hit=hit;);
     start_x=mx; start_y=my; last_time=now;
   );
 );
-pressed && drag ? (
+pressed && drag && (!was_pressed || mx!=prev_x || my!=prev_y) ? (
   span=maximum(drag)-minimum(drag);
-  drag==2 ? adjust(drag,start_val+(start_y-my)*span*fine/150) : (
-    track_left=track_x(drag); track_width=track_w(drag);
-    adjust(drag,fine<1 ? start_val+(mx-start_x)*span*fine/track_width :
-                            minimum(drag)+(mx-track_left)*span/track_width);
-  );
+  rotary(drag) ? adjust(drag,start_val+(start_y-my)*span/(fine ? 1200 : 140)) :
+    adjust(drag,fine ? start_val+(mx-start_x)*span/(10*track_w(drag)) :
+                     minimum(drag)+(mx-track_x(drag))*span/track_w(drag));
 );
-!pressed ? drag=0; was_pressed=pressed;
-mouse_wheel && ((hit>=2 && hit<=8) || (hit>=13 && hit<=20 && hit!=16)) ? adjust(hit,slider(hit)+mouse_wheel/120*(hit==3 ? 1 : .5)*fine);
+!pressed ? drag=0; was_pressed=pressed; prev_x=mx; prev_y=my;
+mouse_wheel && ((hit>=2 && hit<=8) || (hit>=13 && hit<=20 && hit!=16)) ?
+  adjust(hit,dial_value(hit)+mouse_wheel/120*(hit==13 ? .1 : hit==3 || hit==14 ? 1 : .5)*(fine ? .1 : 1));
 mouse_wheel=0;
-cream=0xf5f2e7; mint=0x70d6ce; amber=0xf0b765;
-color(0xffffff);gfx_blit(0,1,0,0,0,1280,1280,ox,oy,640*sc,640*sc);
-full=band_on(0)&&band_on(1)&&band_on(2)&&band_on(3);
-stretch=!band_on(0)&&!band_on(1)&&band_on(2)&&band_on(3);
-box(405,28,101,39,full ? mint : 0x27363f); label("All Bands",455,47,14,full ? 0x102831 : cream);
-box(507,28,101,39,stretch ? mint : 0x27363f); label("Upper Bands",557,47,14,stretch ? 0x102831 : cream);
-angle=(135+270*(slider2+58)/36)*$pi/180;
-color(amber); gfx_arc(ox+162*sc,oy+197*sc,60*sc,135*$pi/180+$pi/2,angle+$pi/2,1);
-gfx_line(ox+(162+44*cos(angle))*sc,oy+(197+44*sin(angle))*sc,ox+(162+52*cos(angle))*sc,oy+(197+52*sin(angle))*sc,1);
-label(sprintf(#,"%0.1f",slider2),162,193,29,cream);label("dBFS",162,214,10,cream);
-j=0;loop(2,
-  y=152+94*j; fraction=j ? slider13/120 : slider3/100;
-  box(330,y-2,273*fraction,5,mint); box(326+273*fraction,y-8,8,17,cream);
-  j ? sprintf(#reading,"%.1f",slider13<=110 ? slider13/11 : 10+(slider13-110)/10) :
-      sprintf(#reading,"%.0f %%",slider3);
-  label(#reading,565,y-29,19,cream); j+=1;
-);
-j=0; loop(4,
-  x=30+148*j; on=band_on(j); ink=on ? cream : 0xb2b9b4;
-  box(x,330,30,22,on ? mint : 0x454c49); label(on ? "ON" : "OFF",x+15,341,10,on ? 0x102831 : cream);
-  fraction=max(0,min(1,(20*log10(max(meter_floor,meters[j]))+72)/72));
-  box(x,357,132*fraction,6,j<2 ? mint : amber);
-  offset=slider(5+j); label(sprintf(#,"%.1f",slider2+offset),x+66,419,17,ink);
-  box(x+132*(offset+18)/36-3,430,6,11,ink); j+=1;
-);
-
-j=0; loop(3,
-  active=slider16==j;
-  box(203+78*j,458,76,28,active ? amber : 0x273b48);
-  label(j==0 ? "Pre" : j==1 ? "Parallel" : "Post",241+78*j,472,12,active ? 0x102831 : cream);
-  id=j==0 ? 15 : j==1 ? 14 : 4;
-  x=track_x(id); pos=track_w(id)*(slider(id)-minimum(id))/(maximum(id)-minimum(id));
-  box(x,519,pos,4,id==4 ? cream : amber); box(x+pos-3,514,6,14,cream);
-  label(sprintf(#reading,id==14 ? "%.0f %%" : "%.1f",slider(id)),x+148,502,15,cream);
+gfx_mode=0;
+stamp(0,0,884,656,0,0,1);
+up_mask=0; dyn_mask=0; nav=floor(slider16+.5);
+j=0;loop(4,
+  is_u=band_on(j); is_d=slider(21+j)>=.5;
+  on_u=is_u && slider3>0; on_d=is_d && slider14>0;
+  diagram=on_u && on_d ? 3+nav : on_u+2*on_d;
+  up_mask|=is_u<<j; dyn_mask|=is_d<<j;
+  row_y=231+76*j;
+  stamp(204*(diagram%3),810+44*floor(diagram/3),200,40,342,row_y-11,1);
+  stamp(800+46*is_u,810,42,30,21,row_y-15,1);
+  stamp(800+92*is_d,810,42,30,573,row_y-15,1);
+  threshold(5+j,0,row_y,is_u,slider2+slider(5+j));
+  threshold(17+j,1,row_y,is_d,slider15+slider(17+j)-d_sens[j]);
+  on_u ? stamp(210,928,169*max(0,min(1,(20*log10(max(meter_floor,meters[j]))+72)/72)),4,75,row_y+23,1);
+  on_d ? stamp(210,936,169*max(0,min(1,(20*log10(max(meter_floor,d_meter[j]))+72)/72)),4,627,row_y+23,1);
   j+=1;
 );
-j=0; loop(4,
-  x=30+148*j; on=slider(21+j)>=.5;
-  box(x,538,30,22,on ? amber : 0x454c49); label(on ? "ON" : "OFF",x+15,549,10,on ? 0x102831 : cream);
-  fraction=max(0,min(1,(20*log10(max(meter_floor,d_meter[j]))+72)/72));
-  box(x,566,132*fraction,6,amber);
-  offset=slider(17+j); label(sprintf(#,"%.1f",slider15+offset-d_sens[j]),x+66,591,16,on ? cream : 0xb2b9b4);
-  box(x+132*(offset+24)/(maximum(17+j)+24)-3,602,6,11,on ? amber : 0xb2b9b4);
-  j+=1;
-);
+hint_id=slider14<=0 ? 0 : slider3<=0 ? 1 : !(up_mask&dyn_mask) ? 2 : 3+nav;
+stamp(0,660+24*hint_id,884,22,0,70,1);
+stamp(618,810+26*nav,170,24,357,111+24*nav,1);
+stamp(800,844+28*(up_mask==15 ? 1 : up_mask==12 ? 2 : 0),86,24,226,117,1);
+stamp(892,844+28*(dyn_mask==15 ? 1 : dyn_mask==0 ? 2 : 0),86,24,777,117,1);
+threshold(2,0,167,1,slider2);
+threshold(15,1,167,1,slider15);
+j=0; loop(4,draw_knob(j);j+=1;);

@@ -29,3 +29,6 @@ extern void cairo_set_font_size(cairo_t*,double);
 extern void cairo_show_text(cairo_t*,const char*);
 typedef struct { double x,y,width,height,advance_x,advance_y; } TextExtents;
 extern void cairo_text_extents(cairo_t*,const char*,TextExtents*);
+extern void cairo_clip(cairo_t*);
+extern void cairo_paint_with_alpha(cairo_t*,double);
+extern void cairo_set_line_cap(cairo_t*,int);

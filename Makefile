@@ -32,4 +32,4 @@ artwork:
 	python3 ui/art.py
 	mkdir -p build
 	$(CC) $(CFLAGS) $(X11_CFLAGS) -std=c99 -DPANEL_PREVIEW -Iinclude -o build/preview ui/editor.c $(UI_LIBS) -lm
-	build/preview modgui/panel.png docs/desktop.png
+	build/preview modgui/panel.png docs/desktop.png -31 -20 -10 -37 1
