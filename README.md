@@ -13,9 +13,19 @@ LV2, VST3, AU and JSFX use the MOD Dwarf layout. Each row represents one band. U
 - Drag a bottom knob up or down. Hold Shift for finer control, turn the mouse wheel to step through values or double-click to reset. Exciter displays 0–11 while the host stores 0–120%.
 - The illustration uses example levels. At the default settings, Dyno Amount is zero and its paths disappear. The desktop update keeps the existing audio processing, automation parameters and plug-in IDs.
 
+## Disclaimer & Safety Notice
+
+These plug-ins are provided free of charge as personal, experimental open-source projects. Testing is limited, and compatibility, stability and correct operation cannot be guaranteed.
+
+Unexpected behaviour may include application crashes, loss or corruption of data, sudden increases in audio levels, hearing damage, equipment damage or other unintended consequences.
+
+Always back up important projects, start with monitoring levels turned down and test the software in a non-critical environment before use.
+
+This software is provided “AS IS”, without warranty of any kind. Use it at your own risk. To the fullest extent permitted by applicable law, the author accepts no liability for any damage or loss arising from its use.
+
 ## Download and install
 
-[Overglint 1.2.1 release notes and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1) · [SHA-256 checksums](downloads/SHA256SUMS)
+[Overglint 1.2.1 release notes and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1-docs.1) · [SHA-256 checksums](downloads/SHA256SUMS)
 
 Close your host, replace the entire existing bundle for each format you use and rescan plug-ins. Keep just one copy per format. In REAPER, choose **Options → Show REAPER resource path** to locate the Effects directory.
 

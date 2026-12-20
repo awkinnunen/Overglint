@@ -9,7 +9,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "downloads"
 PREFIX = "Overglint-1.2.1"
-COMMON = {"COPYING": ROOT / "COPYING", "THIRD-PARTY-NOTICES.txt": ROOT / "THIRD-PARTY-NOTICES.txt"}
+COMMON = {"DISCLAIMER.txt": ROOT / "DISCLAIMER.txt", "COPYING": ROOT / "COPYING", "THIRD-PARTY-NOTICES.txt": ROOT / "THIRD-PARTY-NOTICES.txt"}
 
 
 def archive(name, files):
@@ -44,7 +44,7 @@ def package_jsfx():
 def package_lv2():
     """Only distribute the two native LV2 bundles and their build inputs."""
     files = {}
-    for entry in ("COPYING", "THIRD-PARTY-NOTICES.txt", "README.md", "Makefile", "overglint.c",
+    for entry in ("COPYING", "DISCLAIMER.txt", "THIRD-PARTY-NOTICES.txt", "README.md", "Makefile", "overglint.c",
                   "include", "metadata", "modgui", "ui", "docs", "mod-plugin-builder", "tests/dsp.py",
                   "tests/mod_panel.py", "jsfx",
                   "tests/lv2_compare.c", "tools/package.py"):

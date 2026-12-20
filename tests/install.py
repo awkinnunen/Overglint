@@ -47,7 +47,7 @@ def install(base, package, fmt, directory):
         run("ditto", "-x", "-k", package, unpack)
     else:
         shutil.unpack_archive(package, unpack)
-    for f in ("COPYING", "THIRD-PARTY-NOTICES.txt"):
+    for f in ("COPYING", "DISCLAIMER.txt", "THIRD-PARTY-NOTICES.txt"):
         if (unpack/f).read_bytes() != (ROOT/f).read_bytes():
             raise ValueError(f"{package}: {f} mismatch")
     if (unpack/"corresponding-source.zip").read_bytes() != (OUT/"Overglint-1.2.1-source.zip").read_bytes():

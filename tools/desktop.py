@@ -34,13 +34,13 @@ def archive(name, files):
 
 def package(system, formats):
     dpf = Path((BUILD / "dpf-path.txt").read_text().strip()).resolve()
-    project = ("COPYING", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".github/workflows", "README.md",
+    project = ("COPYING", "DISCLAIMER.txt", "THIRD-PARTY-NOTICES.txt", ".gitignore", ".github/workflows", "README.md",
                "Makefile", "overglint.c", "desktop", "docs", "mod-plugin-builder", "include", "jsfx", "metadata", "modgui", "tests", "tools", "ui")
     vendor = ("CMakeLists.txt", "LICENSE", "LICENSING.md", "dgl", "distrho", "cmake", "utils")
     files = {"Overglint/"+n: f for n, f in inventory(ROOT, project)}
     files.update({"Overglint/dpf/"+n: f for n, f in inventory(dpf, vendor)})
     source = archive("source", files)
-    metadata = {name: ROOT/name for name in ("COPYING", "README.md", "THIRD-PARTY-NOTICES.txt")}
+    metadata = {name: ROOT/name for name in ("COPYING", "DISCLAIMER.txt", "README.md", "THIRD-PARTY-NOTICES.txt")}
     metadata.update({"corresponding-source.zip": source,
                      "licenses/DPF.txt": dpf/"LICENSE",
                      "licenses/Pugl.txt": dpf/"dgl/src/pugl-upstream/COPYING",
