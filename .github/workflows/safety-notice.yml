@@ -1,0 +1,52 @@
+name: Publish Overglint 1.2.1 safety notice
+on:
+  push:
+    branches: [codex/safety-notices]
+    paths: ['.github/workflows/safety-notice.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    if: github.repository == 'awkinnunen/Overglint' && github.event.head_commit.message == 'Publish v1.2.1-docs.1 safety notice'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      REVISION: '3d9e15fc70b30f618743a997cdfb55d1f4fd8dbc'
+      TAG: v1.2.1-docs.1
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: '3d9e15fc70b30f618743a997cdfb55d1f4fd8dbc'
+          persist-credentials: false
+      - name: Verify the original downloads and publish the documentation update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd downloads && sha256sum --check SHA256SUMS)
+          mkdir assets
+          touch -t 202612200000 DISCLAIMER.txt
+          cp downloads/Overglint-1.2.1-* assets/
+          test "$(ls assets | wc -l)" = 9
+          tar -xzOf assets/*-Dwarf-LV2.tar.gz Overglint.lv2/DISCLAIMER.txt | cmp - DISCLAIMER.txt
+          tar -xzOf assets/*-Linux-x86_64-LV2.tar.gz DISCLAIMER.txt | cmp - DISCLAIMER.txt
+          for f in assets/*.zip; do
+            case "$f" in
+              *-source.zip) unzip -p "$f" Overglint/DISCLAIMER.txt | cmp - DISCLAIMER.txt ;;
+              *) unzip -p "$f" DISCLAIMER.txt | cmp - DISCLAIMER.txt ;;
+            esac
+          done
+          echo 'This documentation update adds a safety notice. The plug-in binaries and JSFX code are unchanged. Existing users can keep their installation.' > notes.md
+          echo >> notes.md
+          cat docs/1.2.1.md >> notes.md
+          printf '\n## ' >> notes.md
+          cat DISCLAIMER.txt >> notes.md
+          (cd assets && sha256sum * > ../SHA256SUMS && mv ../SHA256SUMS . && sha256sum --check SHA256SUMS)
+          gh release create "$TAG" --draft --target "$REVISION" --title "Overglint 1.2.1 · Safety notice" --notes-file notes.md assets/*
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v1.2.1-docs.1" and .draft) | .id')
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.digest, .name] | @tsv' | sed "s/^sha256://;s/\t/  /" | sort > uploaded.sha256
+          (cd assets && sha256sum * | sort) > local.sha256
+          diff -u local.sha256 uploaded.sha256
+          gh release edit "$TAG" --draft=false --latest
