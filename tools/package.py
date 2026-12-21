@@ -38,6 +38,7 @@ def package_jsfx():
     archive("JSFX.zip", {**COMMON, "README.md": ROOT / "README.md",
                          "Overglint/Overglint.jsfx": ROOT / "jsfx/Overglint.jsfx",
                          "Overglint/panel.png": ROOT / "jsfx/panel.png",
+                         "source/ui/mark.png": ROOT / "ui/mark.png",
                          "source/ui/art.py": ROOT / "ui/art.py"})
 
 

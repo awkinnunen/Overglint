@@ -153,7 +153,7 @@ jobs:
 
   release:
     needs: [apple-silicon, packaged-lv2]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Stage verified Overglint 1.2.1 archives')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Overglint 1.2.1 with the wave logo'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -162,6 +162,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          path: build/release
+      - run: python3 tools/collect.py
       - name: Publish the tested downloads on the release commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -175,11 +179,11 @@ jobs:
           cd ../build/release
           sha256sum --check SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 9
-          gh release create v1.2.1 --draft --target "$GITHUB_SHA" \
-            --title "Overglint 1.2.1 · Desktop routing view" --notes-file ../../docs/1.2.1.md \
+          gh release create v1.2.1-ui.1 --draft --target "$GITHUB_SHA" \
+            --title "Overglint 1.2.1 · Wave logo" --notes-file ../../docs/1.2.1.md \
             Overglint-1.2.1-* SHA256SUMS
           mkdir verify
-          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v1.2.1" and .draft) | .id')
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v1.2.1-ui.1" and .draft) | .id')
           [[ "$release_id" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.id,.name] | @tsv' > assets.tsv
           test "$(wc -l < assets.tsv)" -eq 10

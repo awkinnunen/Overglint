@@ -127,9 +127,14 @@ def diagram(index, x, y):
 def panel():
     box(0,0,884,656,'11181c')
     box(0,0,884,656,gradient(0,0,570,252,'273038','192127'),18,'48545c')
-    for x,y,u,v,col in ((28,41,33,29,MINT),(36,41,46,17,MINT),
-                        (45,41,53,22,GOLD),(54,41,59,29,GOLD)):
-        line(x,y,u,v,col,4)
+    wave = cairo.ImageSurface.create_from_png(str(ROOT/'ui/mark.png'))
+    c.save()
+    c.translate(23, 15)
+    c.scale(0.30, 0.30)
+    c.set_source_surface(wave, 0, 0)
+    c.get_source().set_filter(cairo.FILTER_BEST)
+    c.paint()
+    c.restore()
     label('Overglint',74,30,29,WHITE,True,0,-1.3)
     # The desktop host owns bypass. This badge describes the channel layout.
     circle(793,31,4,MINT)
