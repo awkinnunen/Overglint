@@ -48,10 +48,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {os: ubuntu-24.04, system: Linux-x86_64}
-          - {os: windows-2022, system: Windows-x64}
-          - {os: macos-15-intel, system: macOS}
+        # Keep macOS in routine builds. This release publishes Linux, Windows and MOD.
+        include: >-
+          ${{ fromJSON(github.event.head_commit.message == 'Release Overglint 1.2.1 for Linux, Windows and MOD'
+            && '[{"os":"ubuntu-24.04","system":"Linux-x86_64"},{"os":"windows-2022","system":"Windows-x64"}]'
+            || '[{"os":"ubuntu-24.04","system":"Linux-x86_64"},{"os":"windows-2022","system":"Windows-x64"},{"os":"macos-15-intel","system":"macOS"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
@@ -109,6 +110,7 @@ jobs:
           if-no-files-found: error
 
   apple-silicon:
+    if: github.event.head_commit.message != 'Release Overglint 1.2.1 for Linux, Windows and MOD'
     needs: build
     runs-on: macos-15
     timeout-minutes: 25
@@ -152,8 +154,8 @@ jobs:
           git push origin HEAD:codex/overglint-1.2.1
 
   release:
-    needs: [apple-silicon, packaged-lv2]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Overglint 1.2.1 meter update'
+    needs: [build, packaged-lv2]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Overglint 1.2.1 for Linux, Windows and MOD'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -165,7 +167,7 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           path: build/release
-      - run: python3 tools/collect.py
+      - run: python3 tools/collect.py --linux-windows
       - name: Publish the tested downloads on the release commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -174,11 +176,11 @@ jobs:
           cd downloads
           sha256sum --check SHA256SUMS
           mkdir -p ../build/release
-          grep '  Overglint-1[.]2[.]1-' SHA256SUMS > ../build/release/SHA256SUMS
-          cp Overglint-1.2.1-* ../build/release/
+          grep '  Overglint-1[.]2[.]1-' SHA256SUMS | grep -v -- '-macOS-' > ../build/release/SHA256SUMS
+          while read -r digest file; do cp "$file" ../build/release/; done < ../build/release/SHA256SUMS
           cd ../build/release
           sha256sum --check SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 9
+          test "$(wc -l < SHA256SUMS)" -eq 7
           gh release create v1.2.1-meter.1 --draft --target "$GITHUB_SHA" \
             --title "Overglint 1.2.1 · Meter update" --notes-file ../../docs/1.2.1.md \
             Overglint-1.2.1-* SHA256SUMS
@@ -186,7 +188,7 @@ jobs:
           release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v1.2.1-meter.1" and .draft) | .id')
           [[ "$release_id" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.id,.name] | @tsv' > assets.tsv
-          test "$(wc -l < assets.tsv)" -eq 10
+          test "$(wc -l < assets.tsv)" -eq 8
           while read -r asset_id name; do
             [[ "$name" =~ ^[A-Za-z0-9_.-]+$ && -f "$name" ]]
             gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "verify/$name"

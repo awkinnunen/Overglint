@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Verify the tested artifacts before staging a release. Never rebuild a binary here."""
+import argparse
 import hashlib
 from pathlib import Path
 import shutil
@@ -8,7 +9,12 @@ import zipfile
 root = Path(__file__).resolve().parents[1]
 out = root / "downloads"
 prefix = "Overglint-1.2.1-"
-for system in ("Linux-x86_64", "Windows-x64", "macOS"):
+parser = argparse.ArgumentParser()
+parser.add_argument("--linux-windows", action="store_true", help="Collect only the Linux and Windows builds")
+systems = ["Linux-x86_64", "Windows-x64"]
+if not parser.parse_args().linux_windows:
+    systems.append("macOS")
+for system in systems:
     folder = root / "build/release" / system
     for line in (folder / f"{system}.sha256").read_text().splitlines():
         digest, name = line.split()
