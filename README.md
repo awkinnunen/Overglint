@@ -25,6 +25,10 @@ This software is provided “AS IS”, without warranty of any kind. Use it at y
 
 ## Download and install
 
+[Install on MOD](https://builder.mod.audio/install/cyjxyr_i) · [Cloud Builder recipe](https://github.com/awkinnunen/audio-plugins/blob/main/docs/mod-builder/overglint.mk)
+
+Save your pedalboard and turn down the volume. Connect your Dwarf, Duo or Duo X over USB and select **Install** in MOD Cloud Builder.
+
 [Overglint 1.2.1 release notes and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1-meter.1) · [SHA-256 checksums](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/SHA256SUMS)
 
 Close your host, replace the entire existing bundle for each format you use and rescan plug-ins. Keep just one copy per format. In REAPER, choose **Options → Show REAPER resource path** to locate the Effects directory.
