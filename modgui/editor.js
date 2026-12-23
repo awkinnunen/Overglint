@@ -1,10 +1,66 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 function(event, funcs) {
 const data=event.data;
+const meterURI="urn:plugarikehitys:a-stretch#meterFrame";
+if(event.type==='change' && event.uri===meterURI){if(data.frame)data.frame(event.value);return}
 if(event.type==='change' && data.receive){data.receive(event.symbol,event.value);return}
 if(event.type!=='start')return;
 const root=event.icon.find('.og-matrix')[0];
 if(!root)return;
+if(data.stopMeters)data.stopMeters();
+// Listen only while the meter area can be seen. The DSP lease expires even
+// on a lost socket. A hidden tab must never stop another tab's subscription.
+function watchMeters(targets, uri, enabled, resume) {
+    const seen=new Set();
+    let timer=0, pending=0, live=false, intersecting=false;
+    const supports=typeof funcs.patch_get==="function";
+    function schedule(paint) {
+        if(!live || pending || document.hidden)return;
+        pending=requestAnimationFrame(()=>{
+            pending=0;
+            if(live && !document.hidden && root.isConnected && enabled())paint();
+        });
+    }
+    function sync() {
+        clearTimeout(timer);
+        timer=0;
+        const eligible=intersecting && !document.hidden && root.isConnected && enabled();
+        const active=eligible && [...seen].some(el=>el.getClientRects().length &&
+            getComputedStyle(el).visibility==="visible");
+        if(!active && pending){cancelAnimationFrame(pending);pending=0;}
+        const waking=active && !live;
+        live=active;
+        if(waking)resume(supports);
+        if(eligible && (supports || !active)){
+            if(active)try{funcs.patch_get(uri);}catch(e){ /* retry on the next heartbeat */ }
+            timer=setTimeout(sync,900);
+        }
+    }
+    function intersect(entries) {
+        for(const entry of entries){
+            if(entry.isIntersecting && entry.intersectionRatio>0)seen.add(entry.target);
+            else seen.delete(entry.target);
+        }
+        const now=seen.size>0;
+        if(now===intersecting)return;
+        intersecting=now;
+        if(now)document.addEventListener("visibilitychange",sync);
+        else document.removeEventListener("visibilitychange",sync);
+        sync();
+    }
+    const observer=typeof IntersectionObserver!=="undefined" ?
+        new IntersectionObserver(intersect,{threshold:[0,.001]}) : null;
+    if(observer)targets.forEach(el=>observer.observe(el));
+    else queueMicrotask(()=>intersect(targets.map(target=>({target,isIntersecting:true,intersectionRatio:1}))));
+    function dispose(){
+        if(observer)observer.disconnect();
+        document.removeEventListener("visibilitychange",sync);
+        clearTimeout(timer);
+        if(pending)cancelAnimationFrame(pending);
+        live=false;
+    }
+    return {get live(){return live;},schedule,sync,dispose};
+}
 root.querySelector('#matrix').innerHTML='';
 root.querySelector('#rack').innerHTML='';
 
@@ -55,8 +111,12 @@ function draw(){
  b.title=k==='exciter'?txt+' ('+v[k].toFixed(1)+'%)':txt+(knob?'':' dBFS')+(offset?'  ('+(n>0?'+':'')+n+' dB offset, +'+calibration+' dB sensitivity)':'');b.setAttribute('aria-valuetext',b.title);
  if(knob){knob.querySelector('.arc').setAttribute('stroke-dasharray',146*f+' 200');knob.querySelector('.needle').setAttribute('transform','rotate('+(270*f-135)+' 36 36)')}
  });
- paintMeters();
- all('.route').forEach((e,i)=>e.innerHTML=diagram(i));
+ if(meterEnabled()!==watching){watching=meterEnabled();display.sync();}
+ if(!watching || display.live || typeof funcs.patch_get!=='function')paintMeters();
+ all('.route').forEach((e,i)=>{
+  const key=[v.active,v.route,v['U'+i],v['D'+i],!!v.amount,!!v.mix].join(',');
+  if(e.dataset.route!==key){e.dataset.route=key;e.innerHTML=diagram(i);}
+ });
 }
 all('nav button').forEach((b,i)=>b.onclick=()=>{v.route=i;commit()});
 all('[data-on]').forEach(b=>b.onclick=()=>{let k=b.dataset.on;v[k]=!v[k];commit()});
@@ -95,12 +155,32 @@ names.forEach((name,i)=>{
  map['U'+i]='enable_'+n;map['D'+i]='dyno_on_'+n;
  map['u'+i]='threshold_'+n;map['d'+i]='dyno_'+n;
 });
+const levelKeys=['added_','dyno_delta_'].flatMap(prefix=>names.map(name=>prefix+name.toLowerCase()));
+const lastLevels=[];
+const meterEnabled=()=>!!(v.active && names.some((_,i)=>(v['U'+i]&&v.mix)||(v['D'+i]&&v.amount)));
+let watching=false;
+const display=watchMeters(meters,meterURI,meterEnabled,managed=>{
+ if(managed)for(const key of levelKeys)raw[key]=-72;
+ paintMeters();
+});
+data.stopMeters=display.dispose;
+data.frame=frame=>{
+ if(!display.live || !Array.isArray(frame) || frame.length!==10 || frame[0]!==1 ||
+    frame[1]!==8 || !frame.every(Number.isFinite))return;
+ let changed=false;
+ levelKeys.forEach((key,i)=>{
+  const value=Math.max(-72,Math.min(0,frame[i+2]));
+  if(raw[key]!==value){raw[key]=value;changed=true;}
+ });
+ if(changed)display.schedule(paintMeters);
+};
 function paintMeters(){
  meters.forEach((m,i)=>{
   const dyno=i%2===1, band=i>>1;
   const db=raw[(dyno?'dyno_delta_':'added_')+names[band].toLowerCase()]??-72;
   const enabled=dyno?v['D'+band]&&v.amount:v['U'+band]&&v.mix;
-  m.style.setProperty('--level',(v.active&&enabled?Math.max(0,Math.min(100,(db+72)*100/72)):0)+'%');
+  const pct=v.active&&enabled?Math.max(0,Math.min(100,(db+72)*100/72)):0;
+  if(lastLevels[i]!==pct){lastLevels[i]=pct;m.style.setProperty('--level',pct+'%');}
  });
 }
 function read(){
@@ -126,12 +206,11 @@ function commit(){
 all('button:not(#power),input').forEach(b=>{
  for(const type of ['mousedown','touchstart','pointerdown','click'])b.addEventListener(type,e=>e.stopPropagation());
 });
-let queued=false;
 data.receive=(sym,val)=>{
- if(!Number.isFinite(val))return;
+ if(!sym||!Number.isFinite(val)||raw[sym]===val)return;
  raw[sym]=val;
  if(sym.startsWith('added_')||sym.startsWith('dyno_delta_')){
-  if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;paintMeters()})}
+  display.schedule(paintMeters);
  }else refresh();
 };
 event.ports.forEach(p=>raw[p.symbol]=p.value);

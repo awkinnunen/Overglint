@@ -13,7 +13,7 @@ all: $(BUNDLE)/editor.so $(BUNDLE)/editor.ttl
 endif
 $(BUNDLE) $(BUNDLE)/modgui:
 	mkdir -p "$@"
-$(BUNDLE)/overglint.so: overglint.c include/lv2.h include/dsp_sample.h | $(BUNDLE)
+$(BUNDLE)/overglint.so: overglint.c include/lv2.h include/dsp_sample.h include/atom.h include/urid.h include/meter_feed.h | $(BUNDLE)
 	$(CC) $(CFLAGS) -std=c99 -fPIC -shared -Iinclude -o "$@" overglint.c -lm
 $(BUNDLE)/editor.so: ui/editor.c include/panel.h ui/cairo_api.h include/ui.h include/urid.h include/lv2.h | $(BUNDLE)
 	$(CC) $(CFLAGS) $(X11_CFLAGS) -std=c99 -fPIC -shared -Iinclude -o "$@" ui/editor.c $(UI_LIBS) -lm
@@ -21,6 +21,15 @@ $(BUNDLE)/manifest.ttl: metadata/manifest.ttl metadata/editor.ttl Makefile | $(B
 	cp "$<" "$@"
 ifeq ($(WITH_X11),1)
 	cat metadata/editor.ttl >> "$@"
+endif
+# The X11 editor consumes the original eight scalar levels. Only the MOD
+# bundle advertises the new meter ports and uses a read-only Atom stream.
+ifeq ($(WITH_X11),0)
+$(BUNDLE)/overglint.ttl: metadata/overglint.ttl metadata/meter-ports.inc Makefile | $(BUNDLE)
+	sed 's/lv2:minorVersion 4 /lv2:minorVersion 6 /' "$<" > "$@"
+	cat metadata/meter-ports.inc >> "$@"
+$(BUNDLE)/modgui.ttl: metadata/modgui.ttl Makefile | $(BUNDLE)
+	sed '/modgui:monitoredOutputs/c\ ] .' "$<" > "$@"
 endif
 $(BUNDLE)/%.ttl: metadata/%.ttl | $(BUNDLE)
 	cp "$<" "$@"

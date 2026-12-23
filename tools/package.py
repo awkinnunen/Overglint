@@ -20,9 +20,17 @@ def archive(name, files):
             for path, source in sorted(files.items()):
                 dest.write(source, path)
     else:
-        with tarfile.open(temporary, "w:gz") as dest:
+        # Packaging from a checkout with linked documentation must not leak
+        # absolute paths or require the original checkout at install time.
+        with tarfile.open(temporary, "w:gz", dereference=True) as dest:
+            def portable(info):
+                info.uid = info.gid = 0
+                info.mode = 0o755 if info.name.endswith(".so") else 0o644
+                info.uname = info.gname = ""
+                info.mtime = 0
+                return info
             for path, source in sorted(files.items()):
-                dest.add(source, arcname=path)
+                dest.add(source, arcname=path, recursive=False, filter=portable)
     temporary.replace(target)
     return target
 

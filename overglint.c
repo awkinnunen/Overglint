@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "lv2.h"
 #include "dsp_sample.h"
+#define METER_URI "urn:plugarikehitys:a-stretch#meterFrame"
+#define METER_COUNT 8
+#define METER_PERIOD_MS 40
+#include "meter_feed.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -70,6 +74,7 @@ typedef struct {
     uint32_t control_bits[DYNO_METER_LOW];
     Frame params[BLOCK_SIZE];
     Block work;
+    MeterFeed panel;
 } Plugin;
 
 static inline const Frame *frame(const Plugin *p, unsigned n) {
@@ -151,28 +156,26 @@ static void preserve_history(Interpolator *f, unsigned count) {
     memmove(f->odd, f->odd+count, HISTORY*sizeof(Sample));
 }
 
-/* Pipeline two consecutive biquads, advancing the first stage one sample
-   ahead of the second. This also works in-place. The last output of each
-   block is written before returning. */
-static DSP_KERNEL void cascade_block(Coeff c, State states[2], const Sample *src,
-                                     Sample *dst, unsigned count) {
-    State a = states[0], b = states[1];
-    Sample x = filter(c,&a,src[0]);
-    for (unsigned n=1; n<count; ++n) {
-        Sample next = filter(c,&a,src[n]);
-        dst[n-1] = filter(c,&b,x);
-        x = next;
+/* Both halves of the exciter band-pass stay in registers. Start the
+   next high-pass pair before advancing the low-pass pair, then drain the
+   final value inside this same block. No lookahead and no extra buffer. */
+static DSP_KERNEL void band_block(Coeff hp, Coeff lp, State states[4],
+                                   const Sample *src, Sample *dst, unsigned count) {
+    State a=states[0], b=states[1], c=states[2], d=states[3];
+    Sample x=filter(hp,&b,filter(hp,&a,src[0]));
+    for(unsigned n=1;n<count;++n) {
+        const Sample next=filter(hp,&b,filter(hp,&a,src[n]));
+        dst[n-1]=filter(lp,&d,filter(lp,&c,x));
+        x=next;
     }
-    dst[count-1] = filter(c,&b,x);
-    states[0] = a;
-    states[1] = b;
+    dst[count-1]=filter(lp,&d,filter(lp,&c,x));
+    states[0]=a;states[1]=b;states[2]=c;states[3]=d;
 }
 
 static DSP_KERNEL void harmonics(const Plugin *p, Exciter *e, Sample *feed,
                                  const Sample *input, Sample *wet, unsigned count) {
     Sample *x = e->fir.samples, *odd = e->fir.odd;
-    cascade_block(p->h2_hp, e->feed, feed, x+HISTORY, count);
-    cascade_block(p->h2_lp, e->feed+2, x+HISTORY, x+HISTORY, count);
+    band_block(p->h2_hp, p->h2_lp, e->feed, feed, x+HISTORY, count);
     Sample up[BLOCK_SIZE], down[BLOCK_SIZE];
     if (p->h3_rate_gain > 0) {
         interpolate(p, x, up, count);
@@ -192,8 +195,7 @@ static DSP_KERNEL void harmonics(const Plugin *p, Exciter *e, Sample *feed,
         feed[n] = h2 + 11.48806*p->h3_rate_gain*h3;
     }
     /* The interpolation buffers are now free for the fourth harmonic. */
-    cascade_block(p->h4_feed_hp, e->h4, input, up, count);
-    cascade_block(p->h4_feed_lp, e->h4+2, up, up, count);
+    band_block(p->h4_feed_hp, p->h4_feed_lp, e->h4, input, up, count);
     for (unsigned n=0; n<count; ++n) {
         Sample low = up[n];
         Sample octave = cascade(p->h4_interstage, e->h4+4, 2.0*low*low);
@@ -226,6 +228,7 @@ static LV2_Handle instantiate(const LV2_Descriptor *d, double rate, const char *
     if (!(rate>0) || !isfinite(rate)) return NULL;
     Plugin *p=calloc(1,sizeof(*p));
     if (!p) return NULL;
+    meter_init(&p->panel,rate,features);
     p->filters[0]=filter_coeff(rate,80,0);
     p->filters[1]=filter_coeff(rate,3000,1);
     p->filters[2]=filter_coeff(rate,9000,1);
@@ -253,11 +256,15 @@ static LV2_Handle instantiate(const LV2_Descriptor *d, double rate, const char *
     return p;
 }
 static void connect_port(LV2_Handle h,uint32_t port,void *data) {
-    if (port<PORT_COUNT) ((Plugin*)h)->port[port]=data;
+    Plugin *p=h;
+    if (port<PORT_COUNT) p->port[port]=data;
+    else if(port==PORT_COUNT)p->panel.request=data;
+    else if(port==PORT_COUNT+1)p->panel.notify=data;
 }
 static void activate(LV2_Handle h) {
     Plugin *p=h;
     memset(p->channels,0,sizeof(p->channels)); p->fresh=1;
+    meter_reset(&p->panel);
 }
 enum { PRE, PARALLEL, POST };
 
@@ -274,7 +281,7 @@ __attribute__((always_inline))
 #endif
 static inline void dyno_kernel(const Plugin *p, ChannelGroup *c, int i,
                                   const Sample *restrict src, Sample *restrict delta,
-                                  unsigned count, DynoFIR *f) {
+                                  unsigned count, DynoFIR *f, bool metering) {
     DynoState *s = &c->shape[i];
     if (!s->valid) {
         if (f) memset(f, 0, sizeof(*f));
@@ -318,7 +325,7 @@ static inline void dyno_kernel(const Plugin *p, ChannelGroup *c, int i,
             delta[n] = v;
         }
         /* Relative colour level, with a -72 dBFS reference floor. */
-        ref[n] = larger(held,both(.000251188643));
+        if (metering) ref[n] = larger(held,both(.000251188643));
     }
     s->peak = held;
     s->energy = en;
@@ -330,9 +337,10 @@ static inline void dyno_kernel(const Plugin *p, ChannelGroup *c, int i,
         preserve_history(&f->fir, count);
         memmove(f->even, f->even+count, EVEN_DELAY*sizeof(Sample));
     }
+    if (!metering) return;
     /* Both lanes use the same held maximum for the relative comparison. */
     Sample m = both(c->meter[4+i]);
-    const int show = p->port[DYNO_METER_LOW+i] != NULL;
+    const int show = p->panel.managed || p->port[DYNO_METER_LOW+i] != NULL;
 #if defined(__clang__) && defined(__aarch64__)
 #pragma clang loop unroll(disable)
 #endif
@@ -348,10 +356,13 @@ static DSP_KERNEL void dyno_block(const Plugin *p, ChannelGroup *c, int i,
                                   const Sample *restrict src, Sample *restrict delta,
                                   unsigned count) {
     /* Select the 2x kernel once per band, outside the sample loop. */
-    if (i>=2)
-        dyno_kernel(p,c,i,src,delta,count,&c->high[i-2]);
-    else
-        dyno_kernel(p,c,i,src,delta,count,NULL);
+    if (i>=2) {
+        if (p->panel.active) dyno_kernel(p,c,i,src,delta,count,&c->high[i-2],true);
+        else dyno_kernel(p,c,i,src,delta,count,&c->high[i-2],false);
+    } else {
+        if (p->panel.active) dyno_kernel(p,c,i,src,delta,count,NULL,true);
+        else dyno_kernel(p,c,i,src,delta,count,NULL,false);
+    }
 }
 
 static DSP_KERNEL void split_block(const Plugin *p, ChannelGroup *c, Block *w,
@@ -373,12 +384,16 @@ static DSP_KERNEL void split_block(const Plugin *p, ChannelGroup *c, Block *w,
     c->filter[2] = d;
 }
 
-static DSP_KERNEL void comp_block(const Plugin *p, ChannelGroup *c, int i,
-                                  const Sample *restrict src, Sample *restrict out, unsigned count) {
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline void comp_loop(const Plugin *p, ChannelGroup *c, int i,
+                                  const Sample *restrict src, Sample *restrict out, unsigned count, bool metering) {
     Sample prev = c->mean[i], pk = c->peak[i];
     /* Decay and level scaling are monotone. Track the two lanes together
        and take the stereo maximum only once per block. */
     Sample meter = both(c->meter[i]);
+    const bool show = metering && (p->panel.managed || p->port[BAND_LOW+i]);
     const double knee = .01;
     const int enabled = frame(p,0)->ctl.enabled[i] != 0;
     for (unsigned n=0; n<count; ++n) {
@@ -393,7 +408,7 @@ static DSP_KERNEL void comp_block(const Plugin *p, ChannelGroup *c, int i,
         Sample alpha = p->slow+(p->fast-p->slow)*speed*speed;
         prev = flush_small(prev+alpha*difference, 1e-20);
         pk = flush_small(peak, 1e-20);
-        meter = flush_small(meter,1e-12)*p->meter_decay;
+        if (metering) meter = flush_small(meter,1e-12)*p->meter_decay;
         /* Keep the detector warm while muted, including during mode changes. */
         if (!enabled) continue;
         Sample ratio = prev*(1.0/knee);
@@ -401,7 +416,7 @@ static DSP_KERNEL void comp_block(const Plugin *p, ChannelGroup *c, int i,
         Sample correction = smaller(both(.065),larger(both(-.065),v*gain));
         Sample branch = ctl->enabled[i]*correction*f->inv_trim[i];
         out[n] = branch;
-        if (p->port[BAND_LOW+i]) {
+        if (show) {
             Sample level_out = magnitude(branch)*ctl->mix*ctl->output*f->inv_drive;
             meter = larger(level_out,meter);
         }
@@ -409,6 +424,12 @@ static DSP_KERNEL void comp_block(const Plugin *p, ChannelGroup *c, int i,
     c->meter[i] = stereo_peak(meter);
     c->mean[i] = prev;
     c->peak[i] = pk;
+}
+
+static DSP_KERNEL void comp_block(const Plugin *p, ChannelGroup *c, int i,
+                                  const Sample *restrict src, Sample *restrict out, unsigned count) {
+    if (p->panel.active) comp_loop(p,c,i,src,out,count,true);
+    else comp_loop(p,c,i,src,out,count,false);
 }
 
 static void process_block(Plugin *p, int group, unsigned count) {
@@ -422,7 +443,7 @@ static void process_block(Plugin *p, int group, unsigned count) {
         Sample *band = w->band[i], *src = band;
         if (!dyno) {
             c->shape[i].valid = 0;
-            for (unsigned n=0; n<count; ++n)
+            if (p->panel.active) for (unsigned n=0; n<count; ++n)
                 c->meter[4+i] = decay_meter(p,c->meter[4+i]);
         } else if (p->route != POST) {
             dyno_block(p,c,i,band,w->delta,count);
@@ -568,6 +589,11 @@ static Controls target_controls(Plugin *p) {
 
 static void run(LV2_Handle h,uint32_t frames) {
     Plugin *p = h;
+    // Display activity never resets the compressor, Dyno or filter state.
+    const bool was_active=p->panel.active;
+    meter_begin(&p->panel,frames);
+    if(was_active && !p->panel.active)
+        for(int g=0;g<GROUPS;++g)memset(p->channels[g].meter,0,sizeof(p->channels[g].meter));
     Controls target = target_controls(p);
     int route = (int)(control(p,DYNO_ROUTE,0,2,PARALLEL)+.5);
     /* Fade out and back around changes in detector topology. */
@@ -625,13 +651,18 @@ static void run(LV2_Handle h,uint32_t frames) {
         }
         pos += count;
     }
+    // MOD needs dB conversion once per display frame. Hosts without the
+    // Atom ports retain a scalar update for every run, including zero frames.
+    if(p->panel.managed && p->panel.active && !p->panel.due)return;
+    float levels[METER_COUNT];
     for (int i=0; i<8; i++) {
         int port = i<4 ? BAND_LOW+i : DYNO_METER_LOW+i-4;
         double meter = p->channels[0].meter[i];
         for (int g=1; g<GROUPS; ++g) meter = fmax(meter, p->channels[g].meter[i]);
-        if (p->port[port])
-            *p->port[port] = (float)(20*log10(fmax(0.000251188643,fmin(1,meter))));
+        levels[i]=p->panel.active ? (float)(20*log10(fmax(0.000251188643,fmin(1,meter)))) : -72.f;
+        if(p->port[port])*p->port[port]=levels[i];
     }
+    meter_send(&p->panel,levels);
 }
 static const LV2_Descriptor descriptor={"urn:plugarikehitys:a-stretch",instantiate,
     connect_port,activate,run,NULL,free,NULL};
