@@ -1,7 +1,7 @@
 @prefix atom: <http://lv2plug.in/ns/ext/atom#> .
 @prefix patch: <http://lv2plug.in/ns/ext/patch#> .
 @prefix urid: <http://lv2plug.in/ns/ext/urid#> .
-<urn:plugarikehitys:a-stretch#meterFrame> a lv2:Parameter ;
+<urn:plugarikehitys:a-stretch#meterFrame> a rdf:Property ;
     rdfs:label "Meter frame" ; rdfs:range atom:Vector .
 <urn:plugarikehitys:a-stretch> lv2:optionalFeature urid:map ;
     patch:readable <urn:plugarikehitys:a-stretch#meterFrame> ;

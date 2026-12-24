@@ -1,5 +1,5 @@
 # Overglint for MOD Dwarf
-OVERGLINT_VERSION = v1.2.1-meter.1
+OVERGLINT_VERSION = v1.2.1-mod.1
 OVERGLINT_SITE = $(call github,awkinnunen,Overglint,$(OVERGLINT_VERSION))
 OVERGLINT_LICENSE = GPL-3.0+
 OVERGLINT_LICENSE_FILES = COPYING
@@ -8,7 +8,7 @@ OVERGLINT_BUNDLES = Overglint.lv2
 # Match the published AArch64 render while preserving finite input checks.
 define OVERGLINT_BUILD_CMDS
 	cd $(@D) && $(TARGET_MAKE_ENV) $(TARGET_CC) $(TARGET_CFLAGS) -std=gnu11 -Iinclude -O3 -fno-fast-math -ffp-contract=fast -fno-math-errno -fPIC -fvisibility=hidden -shared $(TARGET_LDFLAGS) -Wl,--no-undefined -o overglint.so overglint.c -lm
-	cd $(@D) && sed 's/lv2:minorVersion 4 /lv2:minorVersion 6 /' metadata/overglint.ttl > overglint.ttl && cat metadata/meter-ports.inc >> overglint.ttl
+	cd $(@D) && sed 's/lv2:minorVersion 4 ; lv2:microVersion 0/lv2:minorVersion 6 ; lv2:microVersion 2/' metadata/overglint.ttl > overglint.ttl && cat metadata/meter-ports.inc >> overglint.ttl
 	cd $(@D) && sed '/modgui:monitoredOutputs/c\ ] .' metadata/modgui.ttl > modgui.ttl
 endef
 

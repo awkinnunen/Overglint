@@ -26,7 +26,7 @@ endif
 # bundle advertises the new meter ports and uses a read-only Atom stream.
 ifeq ($(WITH_X11),0)
 $(BUNDLE)/overglint.ttl: metadata/overglint.ttl metadata/meter-ports.inc Makefile | $(BUNDLE)
-	sed 's/lv2:minorVersion 4 /lv2:minorVersion 6 /' "$<" > "$@"
+	sed 's/lv2:minorVersion 4 ; lv2:microVersion 0/lv2:minorVersion 6 ; lv2:microVersion 2/' "$<" > "$@"
 	cat metadata/meter-ports.inc >> "$@"
 $(BUNDLE)/modgui.ttl: metadata/modgui.ttl Makefile | $(BUNDLE)
 	sed '/modgui:monitoredOutputs/c\ ] .' "$<" > "$@"
