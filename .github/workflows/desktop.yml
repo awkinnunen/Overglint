@@ -45,6 +45,7 @@ jobs:
           build/compare build/reference/Overglint.lv2/overglint.so ~/.lv2/Overglint.lv2/overglint.so
 
   build:
+    if: github.event.head_commit.message != 'Publish Overglint 1.2.1 MOD save fix'
     strategy:
       fail-fast: false
       matrix:
@@ -196,3 +197,58 @@ jobs:
           cmp SHA256SUMS verify/SHA256SUMS
           (cd verify && sha256sum --check SHA256SUMS)
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" -F draft=false -f make_latest=true --jq .html_url
+
+  mod-release:
+    needs: packaged-lv2
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish Overglint 1.2.1 MOD save fix'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check the MOD package and the corresponding sources
+        run: |
+          set -euo pipefail
+          (cd downloads && sha256sum --check SHA256SUMS)
+          mkdir -p dist build/verify
+          tar -xzf downloads/Overglint-1.2.1-Dwarf-LV2.tar.gz -C build/verify
+          cd build/verify
+          echo '54b65d18868133c6348069736953d889a9d27c1c14885b81ffe9951a6b67b27d  Overglint.lv2/overglint.so' | sha256sum --check
+          grep -F '#meterFrame> a rdf:Property' Overglint.lv2/overglint.ttl
+          grep -F 'patch:readable <urn:plugarikehitys:a-stretch#meterFrame>' Overglint.lv2/overglint.ttl
+          grep -F 'lv2:minorVersion 6 ; lv2:microVersion 2' Overglint.lv2/overglint.ttl
+          cd ../..
+          make WITH_X11=0 BUNDLE=build/mod/Overglint.lv2 build/mod/Overglint.lv2/overglint.ttl
+          cmp build/mod/Overglint.lv2/overglint.ttl build/verify/Overglint.lv2/overglint.ttl
+          for archive in downloads/Overglint-1.2.1-*source.zip; do
+            for file in Makefile metadata/meter-ports.inc mod-plugin-builder/overglint.mk README.md; do
+              unzip -p "$archive" "Overglint/$file" | cmp - "$file"
+            done
+          done
+          grep '  Overglint-1[.]2[.]1-' downloads/SHA256SUMS | grep -v -- '-macOS-' > dist/SHA256SUMS
+          while read -r digest file; do cp "downloads/$file" dist/; done < dist/SHA256SUMS
+      - name: Verify the draft before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.2.1-mod.1
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum --check SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 7
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Overglint 1.2.1 · MOD save fix (LV2 6.2)" --notes-file ../docs/1.2.1.md *
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v1.2.1-mod.1" and .draft) | .id')
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | [.id,.name] | @tsv' > assets.tsv
+          test "$(wc -l < assets.tsv)" -eq 8
+          mkdir verified
+          while read -r asset_id name; do
+            [[ "$name" =~ ^[a-zA-Z0-9._-]+$ && "$asset_id" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" -H "Accept: application/octet-stream" > "verified/$name"
+            cmp "$name" "verified/$name"
+          done < assets.tsv
+          (cd verified && sha256sum --check SHA256SUMS)
+          gh release edit "$TAG" --draft=false --latest

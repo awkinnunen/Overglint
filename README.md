@@ -25,29 +25,33 @@ This software is provided “AS IS”, without warranty of any kind. Use it at y
 
 ## Download and install
 
-[Install on MOD](https://builder.mod.audio/install/cyjxyr_i) · [Cloud Builder recipe](https://github.com/awkinnunen/audio-plugins/blob/main/docs/mod-builder/overglint.mk)
+**MOD pedalboard saving · LV2 6.2**
+
+Overglint now reports live meter frames as a read-only property. This avoids a save error in Starless 19. The meters still update while the panel is open. The plug-in URI, audio processing, port order and saved controls are unchanged.
+
+[Install on MOD](https://builder.mod.audio/install/4rskn19p) · [Cloud Builder recipe](https://github.com/awkinnunen/audio-plugins/blob/main/docs/mod-builder/overglint.mk)
 
 Save your pedalboard and turn down the volume. Connect your Dwarf, Duo or Duo X over USB and select **Install** in MOD Cloud Builder.
 
-[Overglint 1.2.1 release notes and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1-meter.1) · [SHA-256 checksums](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/SHA256SUMS)
+[Overglint 1.2.1 · MOD save fix and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1-mod.1) · [SHA-256 checksums](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/SHA256SUMS)
 
 Close your host, replace the entire existing bundle for each format you use and rescan plug-ins. Keep just one copy per format. In REAPER, choose **Options → Show REAPER resource path** to locate the Effects directory.
 
 | Platform | Package | Where to install |
 | --- | --- | --- |
-| REAPER | [JSFX](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
-| Linux x86-64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
-| Linux x86-64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
-| Windows x64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
+| REAPER | [JSFX](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
+| Linux x86-64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
+| Linux x86-64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
+| Windows x64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
 | macOS 11+ universal · previous build | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.2/Overglint-1.2.1-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
 | macOS 11+ universal · previous build | [Audio Unit (AUv2)](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.2/Overglint-1.2.1-macOS-AU.zip) | Copy `Overglint.component` into `~/Library/Audio/Plug-Ins/Components/`. |
-| MOD Dwarf AArch64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
+| MOD Dwarf AArch64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
 
-[Full source with DPF and Pugl](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-source.zip) · [LV2 source](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-meter.1/Overglint-1.2.1-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
+[Full source with DPF and Pugl](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-source.zip) · [LV2 source](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
 
 ### Updating older sessions
 
-The plug-in IDs and existing parameter order stay the same. The Dwarf version uses LV2 6.0 with two optional meter ports appended to the existing layout. The panel only requests display updates while visible. Linux LV2 keeps version 4.0 and the original scalar meters. Dyno defaults to 0% Amount. Since 1.2.0, Exciter goes to 120% in the host, displayed as 11 in the custom editor. Check older presets and automation lanes that store normalized Exciter values. For example, an old 100% setting at the top of a normalized lane can recall at 120%. Leave headroom and use Output to match levels.
+The plug-in IDs and existing parameter order stay the same. The Dwarf version uses LV2 6.2 with two optional meter ports appended to the existing layout. The panel only requests display updates while visible. Linux LV2 keeps version 4.0 and the original scalar meters. Dyno defaults to 0% Amount. Since 1.2.0, Exciter goes to 120% in the host, displayed as 11 in the custom editor. Check older presets and automation lanes that store normalized Exciter values. For example, an old 100% setting at the top of a normalized lane can recall at 120%. Leave headroom and use Output to match levels.
 
 The VST3 and AU editors require OpenGL. The native plug-ins retain Legacy H2 in the host parameter view for compatibility.
 
