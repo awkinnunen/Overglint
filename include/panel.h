@@ -138,6 +138,14 @@ static inline void og_slider(const OgCanvas* c,const float* v,int i,int side,int
     og_sprite(c,950,811,16,28,x-4+(w-8)*f,y-14,alpha);
     og_number(c,db,side,312+552*side,y,alpha,-1);
 }
+/* The X11 editor also uses these bounds to refresh just the meter strips. */
+enum { OG_METER_WIDTH=169, OG_METER_HEIGHT=4 };
+static inline int og_meter_x(int side) { return 75+552*side; }
+static inline int og_meter_y(int band) { return 254+76*band; }
+static inline void og_meter(const OgCanvas* c,int band,int side,float db) {
+    og_sprite(c,210,928+8*side,OG_METER_WIDTH*og_clip((db+72)/72),OG_METER_HEIGHT,
+              og_meter_x(side),og_meter_y(band),1);
+}
 static inline void og_paint(const OgCanvas* c,const float* v) {
     og_sprite(c,0,0,OG_WIDTH,OG_HEIGHT,0,0,1);
     const int route=v[OG_ROUTE]<.5?0:v[OG_ROUTE]<1.5?1:2;
@@ -155,8 +163,8 @@ static inline void og_paint(const OgCanvas* c,const float* v) {
         og_sprite(c,800+92*d,810,42,30,573,y-15,1);
         og_slider(c,v,OG_TRIM+b,0,y,u,master+v[OG_TRIM+b]);
         og_slider(c,v,OG_OFFSET+b,1,y,d,v[OG_MASTER]+v[OG_OFFSET+b]-og_sensitivity[b]);
-        if (onU) og_sprite(c,210,928,169*og_clip((v[OG_ADDED+b]+72)/72),4,75,y+23,1);
-        if (onD) og_sprite(c,210,936,169*og_clip((v[OG_COLOUR+b]+72)/72),4,627,y+23,1);
+        if (onU) og_meter(c,b,0,v[OG_ADDED+b]);
+        if (onD) og_meter(c,b,1,v[OG_COLOUR+b]);
     }
     const int hint=v[OG_AMOUNT]<=0?0:v[OG_MIX]<=0?1:!(up&dyno)?2:3+route;
     og_sprite(c,0,660+24*hint,884,22,0,70,1);

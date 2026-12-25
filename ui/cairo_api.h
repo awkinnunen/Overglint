@@ -3,7 +3,9 @@
 #include <X11/Xlib.h>
 typedef struct _cairo cairo_t;
 typedef struct _cairo_surface cairo_surface_t;
+enum { CAIRO_FORMAT_RGB24 = 1 };
 extern cairo_surface_t *cairo_xlib_surface_create(Display*,Drawable,Visual*,int,int);
+extern cairo_surface_t *cairo_surface_create_similar_image(cairo_surface_t*,int,int,int);
 extern cairo_surface_t *cairo_image_surface_create(int,int,int);
 extern cairo_surface_t *cairo_image_surface_create_from_png(const char*);
 extern int cairo_surface_write_to_png(cairo_surface_t*,const char*);

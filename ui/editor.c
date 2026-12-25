@@ -10,18 +10,19 @@
 
 enum { WIDTH=OG_WIDTH, HEIGHT=OG_HEIGHT, DEFAULT_WIDTH=WIDTH, DEFAULT_HEIGHT=HEIGHT };
 enum { CONTROL_COUNT = OG_CONTROLS };
+enum { CLEAN, METERS, PANEL };
 static const float defaults[CONTROL_COUNT] = {1,0,100,0,[12]=-1,-1,-1,-1,[OG_MASTER]=-24,1,[OG_SWITCH]=1,1,1,1,-72,-72,-72,-72};
 typedef struct {
     Display *display;
     Window window,parent;
     double scale,offset_x,offset_y;
-    cairo_surface_t *art,*surface;
+    cairo_surface_t *art,*surface,*frame;
     cairo_t *canvas;
     LV2UI_Controller host;
     LV2UI_Write_Function write;
     const LV2UI_Touch *touch;
     float v[CONTROL_COUNT], initial;
-    int drag,last_control,last_x,last_y,dirty;
+    int drag,last_control,last_x,last_y,dirty,width,height;
     Time last_click;
 } Editor;
 static void sprite(void* context,double u,double v,double w,double h,double x,double y,double opacity){
@@ -50,10 +51,13 @@ static void knob(void* context,double x,double f,unsigned col){
     cairo_stroke(c);
 }
 static void layout(Editor *e,int w,int h){
+    if(w==e->width && h==e->height)return;
+    e->width=w;e->height=h;
     e->scale=fmin((double)w/WIDTH,(double)h/HEIGHT);
     e->offset_x=(w-WIDTH*e->scale)/2;
     e->offset_y=(h-HEIGHT*e->scale)/2;
-    e->dirty=1;
+    if(e->frame){cairo_surface_destroy(e->frame);e->frame=NULL;}
+    e->dirty=PANEL;
 }
 static int logical_pixel(int pixel,double offset,double scale){
     return (int)floor((pixel-offset)/scale);
@@ -65,8 +69,21 @@ static int resize_ui(LV2UI_Feature_Handle handle,int w,int h){
     XFlush(e->display);
     return 0;
 }
-static void draw(Editor *e){
-    cairo_t *c=cairo_create(e->surface);
+static void clip_meters(const Editor *e,cairo_t *c){
+    /* Clip on whole device pixels so the edges don't accumulate alpha at
+       fractional zoom. Include the unlit part when a bar gets shorter. */
+    for(int side=0;side<2;++side)for(int b=0;b<4;++b){
+        double x=e->offset_x+og_meter_x(side)*e->scale;
+        double y=e->offset_y+og_meter_y(b)*e->scale;
+        cairo_rectangle(c,floor(x),floor(y),
+                        ceil(x+OG_METER_WIDTH*e->scale)-floor(x),
+                        ceil(y+OG_METER_HEIGHT*e->scale)-floor(y));
+    }
+    cairo_clip(c);
+}
+static void draw(Editor *e,cairo_surface_t *target){
+    cairo_t *c=cairo_create(target);
+    if(e->dirty==METERS)clip_meters(e,c);
     cairo_set_source_rgb(c,17/255.,24/255.,28/255.);
     cairo_paint(c);
     cairo_translate(c,e->offset_x,e->offset_y);
@@ -75,15 +92,34 @@ static void draw(Editor *e){
     const OgCanvas canvas={e,sprite,knob};
     og_paint(&canvas,e->v);
     e->canvas=NULL;
-    cairo_destroy(c);cairo_surface_flush(e->surface);e->dirty=0;
+    cairo_destroy(c);
+}
+static int present(Editor *e,bool exposed){
+    /* Render off screen. Clearing and drawing sprites on the window itself
+       lets the compositor display an incomplete panel between X requests. */
+    if(!e->frame){
+        cairo_xlib_surface_set_size(e->surface,e->width,e->height);
+        e->frame=cairo_surface_create_similar_image(e->surface,CAIRO_FORMAT_RGB24,e->width,e->height);
+        if(cairo_surface_status(e->frame))return 1;
+    }
+    if(e->dirty)draw(e,e->frame);
+    cairo_t *c=cairo_create(e->surface);
+    if(!exposed && e->dirty==METERS)clip_meters(e,c);
+    cairo_set_source_surface(c,e->frame,0,0);
+    cairo_paint(c);
+    cairo_destroy(c);
+    cairo_surface_flush(e->surface);
+    XFlush(e->display);
+    e->dirty=CLEAN;
+    return 0;
 }
 static void init_values(Editor *e){
     memcpy(e->v,defaults,sizeof defaults);
     for(int i=4;i<8;i++) e->v[i]=-72;
-    e->last_control=e->drag=-1; e->dirty=1;
+    e->last_control=e->drag=-1; e->dirty=PANEL;
 }
 static void set(Editor *e,int i,double value){
-    float v=(float)value;e->v[i]=v;e->dirty=1;
+    float v=(float)value;e->v[i]=v;e->dirty=PANEL;
     e->write(e->host,4+i,sizeof v,0,&v);
 }
 static void touch(Editor *e,int i,bool on){
@@ -115,17 +151,15 @@ static void button(Editor *e,XButtonEvent b){
 }
 static int idle(LV2UI_Handle h){
     Editor *e=h;
+    bool exposed=false;
     while(XPending(e->display)){
         XEvent ev;XNextEvent(e->display,&ev);
         if(ev.type==ConfigureNotify){
             XConfigureEvent size=ev.xconfigure;
             if(size.window==e->parent)resize_ui(e,size.width,size.height);
-            if(size.window==e->window){
-                cairo_xlib_surface_set_size(e->surface,size.width,size.height);
-                layout(e,size.width,size.height);
-            }
+            if(size.window==e->window)layout(e,size.width,size.height);
         }
-        if(ev.type==Expose)e->dirty=1;
+        if(ev.type==Expose)exposed=true;
         if(ev.type==ButtonPress)button(e,ev.xbutton);
         if(ev.type==MotionNotify && e->drag>0){
             int i=e->drag;
@@ -137,11 +171,12 @@ static int idle(LV2UI_Handle h){
             touch(e,e->drag,false);e->drag=-1;
         }
     }
-    if(e->dirty){draw(e);XFlush(e->display);}
-    return 0;
+    return (e->dirty || exposed) ? present(e,exposed) : 0;
 }
 static void cleanup(LV2UI_Handle h){
-    Editor *e=h;if(e->surface)cairo_surface_destroy(e->surface);
+    Editor *e=h;
+    if(e->frame)cairo_surface_destroy(e->frame);
+    if(e->surface)cairo_surface_destroy(e->surface);
     if(e->art)cairo_surface_destroy(e->art);
     if(e->window)XDestroyWindow(e->display,e->window);
     if(e->display)XCloseDisplay(e->display);
@@ -164,6 +199,7 @@ static LV2UI_Handle create(const LV2UI_Descriptor *d,const char *uri,const char 
     e->parent=parent;layout(e,DEFAULT_WIDTH,DEFAULT_HEIGHT);
     XSelectInput(e->display,parent,StructureNotifyMask);
     e->window=XCreateSimpleWindow(e->display,parent,0,0,DEFAULT_WIDTH,DEFAULT_HEIGHT,0,0,0);
+    XSetWindowBackgroundPixmap(e->display,e->window,None);
     e->surface=cairo_xlib_surface_create(e->display,e->window,attr.visual,DEFAULT_WIDTH,DEFAULT_HEIGHT);
     if(cairo_surface_status(e->surface)){cleanup(e);return NULL;}
     XSelectInput(e->display,e->window,StructureNotifyMask|ExposureMask|ButtonPressMask|ButtonReleaseMask|ButtonMotionMask);
@@ -182,7 +218,12 @@ static void event(LV2UI_Handle h,uint32_t port,uint32_t size,uint32_t fmt,const 
         double a=og_control(i,0),b=og_control(i,1);
         v=(float)fmax(fmin(a,b),fmin(fmax(a,b),v));
     }
-    if(v!=e->v[i]){e->v[i]=v;e->dirty=1;}
+    if(v!=e->v[i]){
+        e->v[i]=v;
+        const bool meter=(i>=OG_ADDED && i<OG_TRIM) || i>=OG_COLOUR;
+        if(!meter)e->dirty=PANEL;
+        else if(e->dirty==CLEAN)e->dirty=METERS;
+    }
 }
 static const void *extension(const char *uri){
     static const LV2UI_Resize size={NULL,resize_ui};
@@ -203,8 +244,8 @@ int main(int argc,char **argv){
         e.v[OG_SWITCH]=0;e.v[OG_SWITCH+3]=0;e.v[OG_OUTPUT]=-3;
         for(int i=0;i<4;i++)e.v[OG_COLOUR+i]=-18-10*i;
     }
-    e.surface=cairo_image_surface_create(1,WIDTH*2,HEIGHT*2);
-    layout(&e,WIDTH*2,HEIGHT*2);draw(&e);int status=cairo_surface_write_to_png(e.surface,argv[2]);
+    e.surface=cairo_image_surface_create(CAIRO_FORMAT_RGB24,WIDTH*2,HEIGHT*2);
+    layout(&e,WIDTH*2,HEIGHT*2);draw(&e,e.surface);int status=cairo_surface_write_to_png(e.surface,argv[2]);
     cairo_surface_destroy(e.surface); cairo_surface_destroy(e.art); return status;
 }
 #endif

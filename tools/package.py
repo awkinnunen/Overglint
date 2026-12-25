@@ -56,7 +56,7 @@ def package_lv2():
     for entry in ("COPYING", "DISCLAIMER.txt", "THIRD-PARTY-NOTICES.txt", "README.md", "Makefile", "overglint.c",
                   "include", "metadata", "modgui", "ui", "docs", "mod-plugin-builder", "tests/dsp.py",
                   "tests/mod_panel.py", "jsfx",
-                  "tests/lv2_compare.c", "tools/package.py"):
+                  "tests/lv2_compare.c", "tests/lv2_redraw.c", "tools/package.py"):
         path = ROOT / entry
         for f in (path.rglob("*") if path.is_dir() else [path]):
             if f.is_file() and "__pycache__" not in f.parts and f.name != "overglint-panel.html":

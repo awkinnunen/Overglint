@@ -25,6 +25,12 @@ This software is provided “AS IS”, without warranty of any kind. Use it at y
 
 ## Download and install
 
+**Linux LV2 · REAPER flicker fix**
+
+The editor now draws each frame off screen. When only the meters move, it updates just the eight meter strips. This fixes the panel flashing during playback in REAPER. Audio processing, automation and saved settings are unchanged.
+
+Quit REAPER, replace the entire `~/.lv2/Overglint.lv2` folder with the one from the Linux LV2 archive and reopen your project.
+
 **MOD pedalboard saving · LV2 6.2**
 
 Overglint now reports live meter frames as a read-only property. This avoids a save error in Starless 19. The meters still update while the panel is open. The plug-in URI, audio processing, port order and saved controls are unchanged.
@@ -33,21 +39,21 @@ Overglint now reports live meter frames as a read-only property. This avoids a s
 
 Save your pedalboard and turn down the volume. Connect your Dwarf, Duo or Duo X over USB and select **Install** in MOD Cloud Builder.
 
-[Overglint 1.2.1 · MOD save fix and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1-mod.1) · [SHA-256 checksums](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/SHA256SUMS)
+[Overglint 1.2.1 · Linux LV2 editor fix and downloads](https://github.com/awkinnunen/Overglint/releases/tag/v1.2.1-ui.3) · [SHA-256 checksums](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/SHA256SUMS)
 
 Close your host, replace the entire existing bundle for each format you use and rescan plug-ins. Keep just one copy per format. In REAPER, choose **Options → Show REAPER resource path** to locate the Effects directory.
 
 | Platform | Package | Where to install |
 | --- | --- | --- |
-| REAPER | [JSFX](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
-| Linux x86-64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
-| Linux x86-64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
-| Windows x64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
+| REAPER | [JSFX](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-JSFX.zip) | Copy the extracted `Overglint` folder into `Effects/`. Keep the script and `panel.png` together. Refresh the FX browser. |
+| Linux x86-64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-Linux-x86_64-LV2.tar.gz) | Copy `Overglint.lv2` into `~/.lv2/`. Includes a scalable X11 editor. |
+| Linux x86-64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-Linux-x86_64-VST3.zip) | Copy `Overglint.vst3` into `~/.vst3/`. |
+| Windows x64 | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-Windows-x64-VST3.zip) | Copy `Overglint.vst3` into `C:\Program Files\Common Files\VST3\`. |
 | macOS 11+ universal · previous build | [VST3](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.2/Overglint-1.2.1-macOS-VST3.zip) | Copy `Overglint.vst3` into `~/Library/Audio/Plug-Ins/VST3/`. |
 | macOS 11+ universal · previous build | [Audio Unit (AUv2)](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.2/Overglint-1.2.1-macOS-AU.zip) | Copy `Overglint.component` into `~/Library/Audio/Plug-Ins/Components/`. |
-| MOD Dwarf AArch64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
+| MOD Dwarf AArch64 | [LV2](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-Dwarf-LV2.tar.gz) | Back up your boards, switch to a board without Overglint and install the intact archive via MOD SDK. Reload the board. |
 
-[Full source with DPF and Pugl](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-source.zip) · [LV2 source](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-mod.1/Overglint-1.2.1-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
+[Full source with DPF and Pugl](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-source.zip) · [LV2 source](https://github.com/awkinnunen/Overglint/releases/download/v1.2.1-ui.3/Overglint-1.2.1-LV2-source.zip) · [MOD Plugin Builder recipe](mod-plugin-builder/)
 
 ### Updating older sessions
 
@@ -133,6 +139,13 @@ The Linux LV2 editor uses C99, make, X11 and Cairo. The Dwarf target needs an AA
 make
 python3 tests/dsp.py
 make WITH_X11=0 BUNDLE=build/dwarf/Overglint.lv2 CC=aarch64-linux-gnu-gcc
+```
+
+To test meter updates, window exposure and resizing on a virtual X display, install Xvfb and xauth and run these commands after `make`.
+
+```sh
+cc -std=c99 -O2 -Iinclude tests/lv2_redraw.c -l:libX11.so.6 -l:libcairo.so.2 -lm -o build/redraw
+xvfb-run -a -s '-screen 0 1440x1000x24' build/redraw build/linux/Overglint.lv2
 ```
 
 The Dwarf release uses Zig 0.17.1 with the Cortex-A35 target. To build both LV2 packages from a clean checkout and compare the Linux plug-in with the 1.0.0 reference, run the following on Linux x86-64.
